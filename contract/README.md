@@ -10,7 +10,7 @@ Stipend is a single-payer tUSD8 vault that gives an agent a bounded permission t
 
 The payer deposits tUSD8, sets an agent's total budget, per-payment cap, daily limit, and expiry, and approves merchants. An approved merchant calls `createInvoice(agent, amount)`. The contract records the caller as the invoice merchant and rejects the call unless `allowedMerchant[agent][msg.sender]` is true. The agent then calls `payInvoice(invoiceId)`. The contract checks the policy, merchant approval, invoice status, pause state, and vault balance before transferring funds.
 
-When `payInvoice` returns an on-chain policy rejection, the contract records the invoice in `getBlockedInvoices`. The app removes it from the open invoice queue and stops retrying it. If it should be permanently closed, the invoice's merchant or the payer can call `closeInvoice(invoiceId)`. Closing removes it from the contract's open list and prevents future payment. In the frontend, blocked invoices remain under **Blocked invoices** until closed; after closure they disappear from that section and appear in **Receipts** with a **Closed** status. The contract retains the invoice record and blocked ID for history.
+When `payInvoice` returns an on-chain policy rejection, the contract records the invoice in `getBlockedInvoices`. The app removes it from the open invoice queue and stops retrying it. The invoice's merchant or the payer can cancel any unpaid invoice, including one with no rejected attempt, by calling `closeInvoice(invoiceId)`. Closing removes it from the contract's open list and prevents future payment. In the frontend, unpaid blocked invoices remain under **Blocked invoices** until closed or paid; after closure they disappear from that section and appear in **Receipts** with a **Closed** status. The contract retains the invoice record and blocked ID for history.
 
 Rejected payment checks emit `PaymentRejected` with a `RejectionReason` and return `false`. A successful payment emits `InvoicePaid`. Daily spend is tracked by UTC day (`block.timestamp / 1 days`).
 
@@ -64,3 +64,5 @@ The Hardhat network is configured in [`hardhat.config.ts`](hardhat.config.ts). D
 ```bash
 npx hardhat ignition deploy ignition/modules/deploy.ts --network aevum
 ```
+
+The test suite also checks cancellation before rejection, payment after closure, repeated rejection deduplication, recovery after funding or a new UTC day, failed-transfer rollback, reentrant callbacks, and the exact expiry boundary. Contract changes require a new deployment; this vault is not upgradeable.

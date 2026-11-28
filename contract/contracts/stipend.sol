@@ -199,7 +199,6 @@ contract Stipend is ReentrancyGuard, Pausable {
         require(msg.sender == payer || msg.sender == invoice.merchant, "Stipend: not authorized");
         require(!invoice.paid, "Stipend: invoice already paid");
         require(!invoice.closed, "Stipend: invoice already closed");
-        require(invoice.blocked, "Stipend: invoice is not blocked");
         invoice.closed = true;
         _removeOpenInvoice(invoice.agent, invoiceId);
         emit InvoiceClosed(invoiceId, msg.sender);

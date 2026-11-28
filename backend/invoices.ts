@@ -15,16 +15,19 @@ type InvoiceListFunction = "getOpenInvoices" | "getBlockedInvoices";
 
 const PAGE_SIZE = 50n;
 
-async function readInvoiceList(agent: Address, functionName: InvoiceListFunction): Promise<InvoiceRecord[]> {
+async function readInvoiceList(agent: Address, functionName: InvoiceListFunction, options?: { limit: number; deadline: number }): Promise<InvoiceRecord[]> {
   const invoices: InvoiceRecord[] = [];
   let offset = 0n;
+  const blockNumber = await publicClient.getBlockNumber();
 
   while (true) {
+    if (options && Date.now() >= options.deadline) throw new Error("Invoice scan exceeded the run time budget. Close old blocked invoices before retrying.");
     const [ids, total] = await publicClient.readContract({
       address: STIPEND_ADDRESS,
       abi: stipendAbi,
       functionName,
       args: [agent, offset, PAGE_SIZE],
+      blockNumber,
     });
 
     const page = await Promise.all(ids.map(async (id) => {
@@ -33,6 +36,7 @@ async function readInvoiceList(agent: Address, functionName: InvoiceListFunction
         abi: stipendAbi,
         functionName: "invoices",
         args: [id],
+        blockNumber,
       });
       return {
         id,
@@ -45,7 +49,8 @@ async function readInvoiceList(agent: Address, functionName: InvoiceListFunction
       };
     }));
 
-    invoices.push(...page);
+    invoices.push(...page.filter((invoice) => !invoice.paid && !invoice.closed && (functionName !== "getOpenInvoices" || !invoice.blocked)));
+    if (options && invoices.length >= options.limit) return invoices.slice(0, options.limit);
     offset += PAGE_SIZE;
     if (offset >= total) break;
   }
@@ -65,9 +70,9 @@ function toApiInvoice(invoice: Pick<InvoiceRecord, "id" | "merchant" | "agent" |
   };
 }
 
-export async function getOpenInvoices(forAgent?: Address): Promise<OpenInvoice[]> {
+export async function getOpenInvoices(forAgent?: Address, options?: { limit: number; deadline: number }): Promise<OpenInvoice[]> {
   const agent = forAgent ?? getAgentAccount().address;
-  const invoices = await readInvoiceList(agent, "getOpenInvoices");
+  const invoices = await readInvoiceList(agent, "getOpenInvoices", options);
   // Blocked entries remain in the contract's open array, but are no longer open in the app.
   return invoices.filter((invoice) => !invoice.blocked);
 }
@@ -75,7 +80,7 @@ export async function getOpenInvoices(forAgent?: Address): Promise<OpenInvoice[]
 export async function getAgentBlockedInvoices() {
   const agent = getAgentAccount().address;
   const invoices = await readInvoiceList(agent, "getBlockedInvoices");
-  return invoices.filter((invoice) => !invoice.closed).map(toApiInvoice);
+  return invoices.filter((invoice) => !invoice.closed && !invoice.paid).map(toApiInvoice);
 }
 
 export async function getAgentOpenInvoices() {

@@ -169,14 +169,14 @@ export default function AgentPage() {
       const errorRunCount = (result.decisions as Decision[]).filter(
         (item) => item.decision === "error",
       ).length;
-      setRunState("success");
+      setRunState(errorRunCount ? "error" : "success");
       setHealth((current) =>
         current
           ? {
               ...current,
               lastRun: {
                 at: new Date().toISOString(),
-                result: "completed",
+                result: errorRunCount ? "failed" : "completed",
                 paid: paidCount,
                 blocked: blockedRunCount,
                 errors: errorRunCount,
@@ -185,7 +185,11 @@ export default function AgentPage() {
           : current,
       );
       setMessage(
-        paidCount
+        errorRunCount
+          ? `Run finished with ${errorRunCount} error(s); ${paidCount} invoice(s) paid. Check the decisions below.`
+          : result.deferred
+          ? `Batch finished: ${paidCount} invoice(s) paid. More invoices remain for the next run.`
+          : paidCount
           ? `Run complete · ${paidCount} invoice${paidCount === 1 ? "" : "s"} paid`
           : "Run complete · no eligible invoices to pay",
       );
@@ -219,7 +223,7 @@ export default function AgentPage() {
       <PageHeader
         eyebrow="AGENT CONTROL"
         title="Let it work. Keep the controls."
-        subtitle="The agent reviews each invoice against the vault policy and only submits payments that fit every rule."
+        subtitle="The agent submits invoice payments and the contract enforces every spending rule."
         action={
           <StatusPill tone={active ? "good" : "warning"}>
             {active ? "Permission active" : "Needs policy"}

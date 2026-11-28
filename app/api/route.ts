@@ -16,7 +16,7 @@ async function handleRun(request: Request, signedRequest?: { timestamp: number; 
       const decisions = (result.body as { decisions?: RunDecision[] }).decisions ?? [];
       setLastAgentRun({
         at: new Date().toISOString(),
-        result: "completed",
+        result: decisions.some((item) => item.decision === "error") ? "failed" : "completed",
         paid: decisions.filter((item) => item.decision === "paid").length,
         blocked: decisions.filter((item) => item.decision === "blocked" || item.decision === "rejected").length,
         errors: decisions.filter((item) => item.decision === "error").length,

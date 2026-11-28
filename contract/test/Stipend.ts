@@ -269,7 +269,7 @@ describe("Stipend", () => {
     await stipend.write.revoke([agent.account.address]);
     const hash = await stipend.write.reinstate([agent.account.address]);
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
-    const event = parseEventLogs({ abi: [agentReinstatedEvent], logs: receipt.logs, strict: false })
+    const event = parseEventLogs({ abi: [agentReinstatedEvent], logs: receipt.logs, strict: true })
       .find((log) => log.eventName === "AgentReinstated");
     assert.ok(event);
     assert.equal(event.args.payer.toLowerCase(), payer.account.address.toLowerCase());
@@ -284,7 +284,7 @@ describe("Stipend", () => {
     await stipend.write.revoke([agent.account.address]);
     const hash = await stipend.write.resetSpent([agent.account.address]);
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
-    const event = parseEventLogs({ abi: [spentResetEvent], logs: receipt.logs, strict: false })
+    const event = parseEventLogs({ abi: [spentResetEvent], logs: receipt.logs, strict: true })
       .find((log) => log.eventName === "SpentReset");
     assert.ok(event);
     assert.equal(event.args.payer.toLowerCase(), payer.account.address.toLowerCase());
@@ -316,7 +316,7 @@ describe("Stipend", () => {
     await token.write.mint([stipend.address, units(17)]);
     const hash = await stipend.write.sweepExcess();
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
-    const event = parseEventLogs({ abi: [excessSweptEvent], logs: receipt.logs, strict: false })
+    const event = parseEventLogs({ abi: [excessSweptEvent], logs: receipt.logs, strict: true })
       .find((log) => log.eventName === "ExcessSwept");
     assert.ok(event);
     assert.equal(event.args.payer.toLowerCase(), payer.account.address.toLowerCase());
@@ -553,6 +553,7 @@ describe("Stipend", () => {
   });
 
   it("lets the merchant close a blocked invoice and removes it from the open list", async () => {
+    await configure();
     const id = await invoice(6);
     await assertRejected(id, 8);
     await stipend.write.closeInvoice([id], { account: merchant.account });
@@ -562,19 +563,104 @@ describe("Stipend", () => {
     assert.equal((await stipend.read.invoices([id]))[4], true);
   });
 
-  it("only allows closing blocked invoices and rejects other callers", async () => {
+  it("allows the payer to close an unblocked invoice and rejects other callers", async () => {
+    await configure();
     const id = await invoice(1);
     await assert.rejects(
       stipend.write.closeInvoice([id], { account: agent.account }),
       /not authorized/i,
     );
-    await assert.rejects(
-      stipend.write.closeInvoice([id], { account: payer.account }),
-      /not blocked/i,
-    );
-    await assertRejected(id, 8);
     await stipend.write.closeInvoice([id], { account: payer.account });
     const [, total] = await stipend.read.getOpenInvoices([agent.account.address, 0n, 100n]);
     assert.equal(total, 0n);
+  });
+
+  it("lets merchants cancel unblocked invoices and prevents later payment or closure", async () => {
+    await configure();
+    await fundVault();
+    const id = await invoice(1);
+    await stipend.write.closeInvoice([id], { account: merchant.account });
+    await assertRejected(id, 10);
+    await assert.rejects(stipend.write.closeInvoice([id]), /already closed/i);
+    assert.equal((await stipend.read.invoices([id]))[5], false);
+    assert.equal((await stipend.read.getBlockedInvoices([agent.account.address, 0n, 100n]))[1], 0n);
+  });
+
+  it("records repeated rejections once and allows recovery after funding", async () => {
+    await configure();
+    const id = await invoice(5);
+    await assertRejected(id, 8);
+    await assertRejected(id, 8);
+    const [blocked, total] = await stipend.read.getBlockedInvoices([agent.account.address, 0n, 100n]);
+    assert.deepEqual(blocked, [id]);
+    assert.equal(total, 1n);
+    await fundVault();
+    await pay(id);
+    assert.equal((await stipend.read.invoices([id]))[3], true);
+    assert.equal((await stipend.read.getOpenInvoices([agent.account.address, 0n, 100n]))[1], 0n);
+    await assert.rejects(stipend.write.closeInvoice([id]), /already paid/i);
+  });
+
+  it("retries a daily-limited invoice the next UTC day", async () => {
+    await configure({ budget: 20, cap: 10, daily: 5, duration: 3 * 86_400 });
+    await fundVault();
+    await pay(await invoice(5));
+    const id = await invoice(5);
+    await assertRejected(id, 6);
+    await networkHelpers.time.increase(86_400);
+    await pay(id);
+    assert.equal((await stipend.read.invoices([id]))[3], true);
+  });
+
+  it("resetSpent does not reset the daily spending limit", async () => {
+    await configure({ budget: 10, cap: 5, daily: 5 });
+    await fundVault();
+    await pay(await invoice(5));
+    await stipend.write.resetSpent([agent.account.address]);
+    await assertRejected(await invoice(1), 6);
+  });
+
+  it("rolls back payment accounting and open-list changes when the token transfer fails", async () => {
+    await configure();
+    await fundVault(20);
+    const id = await invoice(5);
+    const otherId = await invoice(1);
+    const block = await publicClient.getBlock();
+    const day = block.timestamp / 86_400n;
+    await token.write.setTransferFailure([true]);
+    await assert.rejects(pay(id), /transfer failed/i);
+    assert.equal((await stipend.read.invoices([id]))[3], false);
+    assert.equal((await stipend.read.policies([agent.account.address]))[4], 0n);
+    assert.equal(await stipend.read.dailySpent([agent.account.address, day]), 0n);
+    assert.equal(await stipend.read.vaultBalance(), units(20));
+    assert.equal(await token.read.balanceOf([merchant.account.address]), 0n);
+    assert.deepEqual((await stipend.read.getOpenInvoices([agent.account.address, 0n, 100n]))[0], [id, otherId]);
+    await token.write.setTransferFailure([false]);
+    await pay(id);
+    assert.equal((await stipend.read.invoices([id]))[3], true);
+  });
+
+  it("rejects a reentrant payment callback while completing the original payment once", async () => {
+    await configure();
+    await fundVault(20);
+    const id = await invoice(5);
+    await token.write.setCallback([stipend.address, id]);
+    await pay(id);
+    assert.equal(await token.read.callbackSucceeded(), false);
+    assert.equal((await stipend.read.policies([agent.account.address]))[4], units(5));
+    assert.equal(await token.read.balanceOf([merchant.account.address]), units(5));
+    assert.equal(await stipend.read.vaultBalance(), units(15));
+  });
+
+  it("allows payment at the exact expiry timestamp and rejects later payment", async () => {
+    await configure({ duration: 100 });
+    await fundVault();
+    const first = await invoice(1);
+    const second = await invoice(1);
+    const policy = await stipend.read.policies([agent.account.address]);
+    await networkHelpers.time.setNextBlockTimestamp(policy[3]);
+    await pay(first);
+    assert.equal((await stipend.read.invoices([first]))[3], true);
+    await assertRejected(second, 2);
   });
 });

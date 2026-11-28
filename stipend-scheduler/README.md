@@ -34,7 +34,7 @@ It makes one run immediately, then waits the configured interval before the next
 
 ## Run once with a system scheduler
 
-Use `--once` to make one call and exit. It exits with code 0 after a successful run or a 409 skip, and code 1 after a failure or wrong token.
+Use `--once` to make one call and exit. It exits with code 0 after a successful run or a 409 skip, and code 1 after a failure, wrong token, malformed response, or any errored payment decision (even with HTTP 200).
 
 ### Cron
 
@@ -64,3 +64,5 @@ Each attempt logs its UTC time, HTTP status, and decision counts. The run token 
 - **Other 5xx errors:** the scheduler retries with the same waits. If they continue, check the Vercel function logs and the app's health endpoint at `/api?action=health`.
 
 Keep `.env` private and never commit it. The included `.gitignore` already excludes it.
+
+The API processes bounded batches. A `deferred: true` response means remaining invoices will be picked up on the next interval. HTTP 200 with errored decisions is logged as a failure without immediate resubmission; the next interval can retry. Production app instances must share the Redis settings documented in the root README.

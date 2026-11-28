@@ -110,9 +110,9 @@ export const stipendAbi = [
   },
 ] as const;
 
-export const publicClient = createPublicClient({ chain: aevum, transport: http() });
+export const publicClient = createPublicClient({ chain: aevum, transport: http(undefined, { timeout: 5_000, retryCount: 0 }) });
 
 export function getAgentWalletClient() {
   const account = getAgentAccount();
-  return { account, client: createWalletClient({ account, chain: aevum, transport: http() }) };
+  return { account, client: createWalletClient({ account, chain: aevum, transport: http(undefined, { timeout: 5_000, retryCount: 0 }) }) };
 }

@@ -75,9 +75,16 @@ def run_once(url, token):
                 try:
                     data = response.json()
                 except requests.JSONDecodeError:
-                    data = {}
-                decisions = data.get("decisions", []) if isinstance(data, dict) else []
-                decisions = decisions if isinstance(decisions, list) else []
+                    log("HTTP 200: invalid JSON response.", error=True)
+                    return "failure"
+                decisions = data.get("decisions") if isinstance(data, dict) else None
+                if not isinstance(decisions, list) or any(
+                    not isinstance(item, dict)
+                    or item.get("decision") not in ("paid", "blocked", "rejected", "error")
+                    for item in decisions
+                ):
+                    log("HTTP 200: invalid decision array.", error=True)
+                    return "failure"
                 paid = sum(
                     isinstance(item, dict) and item.get("decision") == "paid"
                     for item in decisions
@@ -92,7 +99,9 @@ def run_once(url, token):
                     for item in decisions
                 )
                 log(f"HTTP 200: paid={paid}, blocked={blocked}, errors={errors}.")
-                return "success"
+                if data.get("deferred"):
+                    log("More invoices remain for the next scheduled run.")
+                return "failure" if errors else "success"
             if not 500 <= status < 600:
                 log(f"Request failed with HTTP {status}.", error=True)
                 return "failure"

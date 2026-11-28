@@ -18,7 +18,7 @@ Stipend is a spending wallet for AI agents. You deposit tUSD8 into a vault and g
    - **Fail:** nothing moves and `PaymentRejected` is emitted with a reason code.
 5. **Stay in control.** The payer can revoke or reinstate the agent, reset its lifetime spent counter, pause the vault, withdraw accounted funds, or sweep tokens sent directly to the contract above its accounted balance.
 
-There is no database. The blockchain is the source of truth.
+The blockchain is the source of truth for funds, policies, and invoices. Production agent runs use a shared Redis database only for run leases and short-lived signature replay protection.
 
 ## Roles and current limits
 
@@ -55,7 +55,7 @@ flowchart LR
 
 | Item             | Value                                                                                                                              |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Stipend contract | [`0xD30686E7240F79b93ba89Fb81c0f52631D6E51fc`](https://explorer-test.qday.info/address/0xD30686E7240F79b93ba89Fb81c0f52631D6E51fc) |
+| Stipend contract | [`0x2C6B1E294FE5E5729360aAC73e817800BEB675cf`](https://explorer-test.qday.info/address/0x2C6B1E294FE5E5729360aAC73e817800BEB675cf) |
 | Network          | Aevum Testnet (chain 44005)                                                                                                        |
 | Explorer         | [explorer-test.qday.info](https://explorer-test.qday.info)                                                                         |
 
@@ -70,7 +70,7 @@ The [`Stipend`](contract/contracts/stipend.sol) contract is a single-payer vault
 - **Merchant allowlist** — a mapping of `(agent, merchant) → bool`. Only approved merchants can be paid.
 - **Invoice** — created by an approved merchant with `createInvoice(agent, amount)`. The caller is recorded as the merchant; the transaction reverts unless that caller is approved for the specified agent.
 - **Payment** — the agent calls `payInvoice(invoiceId)`. The contract runs through every rejection check before moving tokens.
-- **Blocked and closed invoices** — an on-chain policy rejection is recorded in blocked history and removed from the app's open invoice queue. The invoice's merchant or the payer can close it from `/invoices`. Closed invoices leave the blocked section and appear in `/receipts` with a **Closed** status; they cannot be paid.
+- **Blocked and closed invoices** — an on-chain policy rejection is recorded in blocked history and removed from the app's open invoice queue. The invoice's merchant or the payer can close any unpaid invoice from `/invoices`, including one that has never been rejected. Closed invoices leave the blocked section and appear in `/receipts` with a **Closed** status; they cannot be paid.
 
 ### Rejection reasons
 
@@ -95,9 +95,9 @@ The [`Stipend`](contract/contracts/stipend.sol) contract is a single-payer vault
 | `/`          | Landing page — explains how Stipend works                                                                         |
 | `/dashboard` | Vault overview: balance, agent allowance, daily spend, quick stats                                                |
 | `/rules`     | Set spending policy (budget, cap, daily limit, expiry), manage the merchant allowlist, deposit and withdraw tUSD8 |
-| `/invoices`  | Create invoices, review open invoices, inspect blocked invoices, and close blocked invoices                       |
+| `/invoices`  | Create invoices, review open invoices, inspect blocked invoices, and close unpaid invoices                       |
 | `/agent`     | Trigger an agent run — the payer signs a message to authorize the server-side agent to process open invoices      |
-| `/receipts`  | On-chain history of paid invoices and closed blocked invoices                                                     |
+| `/receipts`  | On-chain history of paid invoices and closed invoices                                                     |
 
 ## Agent backend
 
@@ -105,9 +105,9 @@ The server-side agent ([`backend/agent.ts`](backend/agent.ts)) runs when trigger
 
 1. **Authenticates** — either by verifying a payer-signed message (from the UI) or a bearer token (`AGENT_RUN_TOKEN`).
 2. **Reads open invoices** — loads unpaid invoices assigned to the agent and skips invoices already recorded as blocked.
-3. **Checks every policy rule client-side first** — vault paused, agent revoked, expiry, merchant allowlist, per-payment cap, total budget, daily limit, and vault balance.
+3. **Coordinates and bounds each run**: acquires a shared lease for the agent wallet, checks pending transactions and the pause state, and processes at most 10 invoices within a 90-second work budget. Remaining invoices wait for the next run.
 4. **Submits `payInvoice`** — uses the agent's private key for eligible invoices and for policy-blocked attempts so the contract can record the rejection.
-5. **Logs and returns a decision array** — each invoice gets a `paid`, `blocked`, `rejected`, or `error` result with a reason.
+5. **Logs and returns confirmed outcomes**: contract events determine `paid` or `blocked`; failed submissions, reverted transactions, and missing outcomes are `error`. Partial batches include `deferred: true`. An uncertain submission retains the 360-second lease until expiry; later runs also check pending nonces.
 
 ## Getting started
 
@@ -140,19 +140,20 @@ For Vercel, add the same variables under **Project Settings → Environment Vari
 | Variable                               | Description                                                          |
 | -------------------------------------- | -------------------------------------------------------------------- |
 | `AGENT_PRIVATE_KEY`                    | 0x-prefixed 32-byte private key for the agent wallet                 |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Required in production for shared run leases and replay protection; server-only |
 | `AGENT_RUN_TOKEN`                      | Optional bearer token for headless/cron agent runs; keep server-only |
-| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID for the wallet modal                        |
+| `NEXT_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID for the wallet modal                        |
 | `STIPEND_CONTRACT_ADDRESS`             | Contract address used by the server agent                            |
-| `NEXT_PUBLIC_STIPEND_CONTRACT_ADDRESS` | Same contract address, exposed to the client                         |
+| `NEXT_STIPEND_CONTRACT_ADDRESS` | Same contract address, exposed to the client                         |
 
 ### Deploy to Vercel
 
 1. Import the repository into Vercel as a Next.js project. Use the repository root as the project root; the contract subdirectory is not part of the web build.
 2. Add the environment variables above in Project Settings. Set `AGENT_PRIVATE_KEY` to the dedicated agent wallet key funded with Aevum test gas. Add a high-entropy `AGENT_RUN_TOKEN` only if you need bearer-token runs.
-3. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` from WalletConnect Cloud, and set both contract address variables to the same deployed Stipend contract.
+3. Configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for the same Redis database on every app instance that uses this agent wallet. Production runs fail without shared coordination; local development falls back to a process-local store. Set `NEXT_WALLETCONNECT_PROJECT_ID` from WalletConnect Cloud, and set both contract address variables to the same deployed Stipend contract.
 4. Deploy with the default Next.js build settings (`npm run build`).
 
-`NEXT_PUBLIC_*` values are embedded into the client bundle at build time, so redeploy after changing them. Never commit `.env.local` or put a private key in a `NEXT_PUBLIC_*` variable.
+`NEXT_PUBLIC_*` values, `NEXT_STIPEND_CONTRACT_ADDRESS`, and `NEXT_WALLETCONNECT_PROJECT_ID` are embedded into the client bundle at build time, so redeploy after changing them. Never commit `.env.local` or put a private key in a `NEXT_PUBLIC_*` variable.
 
 ## Run your own scheduler
 
@@ -181,3 +182,5 @@ npm run dev
 ```
 
 The app starts at `http://localhost:3000`. Connect a wallet on Aevum Testnet to interact with the vault.
+
+Contract source changes require deploying a new contract: the existing vault is not upgradeable. For cancellation of unblocked invoices, deploy the updated source, configure the agent policy and merchants on the new vault, and update both contract address variables. Withdraw and redeposit funds explicitly if migrating; existing invoices and receipts remain on the old contract.

@@ -14,7 +14,7 @@ export const wagmiConfig =
   (appGlobal.__stipendWagmiConfig = getDefaultConfig({
     appName: "Stipend",
     projectId:
-      process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ||
+      process.env.NEXT_WALLETCONNECT_PROJECT_ID ||
       "stipend-builder-challenge",
     chains: [aevum],
     ssr: true,

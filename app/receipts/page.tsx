@@ -38,29 +38,6 @@ export default function ReceiptsPage() {
       const timestamps = new Map<bigint, number>();
       try {
         const latestBlock = await client.getBlockNumber();
-        const blockedIds: bigint[] = [];
-        let blockedOffset = 0n;
-        while (true) {
-          const [ids, total] = await client.readContract({
-            address: stipendAddress,
-            abi: stipendAbi,
-            functionName: "getBlockedInvoices",
-            args: [agentAddress, blockedOffset, 50n],
-          });
-          blockedIds.push(...ids);
-          blockedOffset += 50n;
-          if (blockedOffset >= total) break;
-        }
-        const closedIds = new Set<string>();
-        await Promise.all(blockedIds.map(async (id) => {
-          const invoice = await client.readContract({
-            address: stipendAddress,
-            abi: stipendAbi,
-            functionName: "invoices",
-            args: [id],
-          });
-          if (invoice[4]) closedIds.add(id.toString());
-        }));
         const ranges: { fromBlock: bigint; toBlock: bigint }[] = [];
         for (let toBlock = latestBlock; toBlock >= stipendDeploymentBlock;) {
           const fromBlock = toBlock - 999n >= stipendDeploymentBlock ? toBlock - 999n : stipendDeploymentBlock;
@@ -78,7 +55,13 @@ export default function ReceiptsPage() {
               client.getLogs({ address: stipendAddress, event: paidEvent, args: { agent: agentAddress }, ...range }),
               client.getLogs({ address: stipendAddress, event: closedEvent, ...range }),
             ]);
-            const relevantClosedLogs = closedLogs.filter((log) => closedIds.has(log.args.invoiceId!.toString()));
+            const closedInvoices = await Promise.all(closedLogs.map((log) => client.readContract({
+              address: stipendAddress,
+              abi: stipendAbi,
+              functionName: "invoices",
+              args: [log.args.invoiceId!],
+            })));
+            const relevantClosedLogs = closedLogs.filter((_, index) => closedInvoices[index][1].toLowerCase() === agentAddress.toLowerCase());
             const missingTimestamps = [...new Set([...paidLogs, ...relevantClosedLogs].map((log) => log.blockNumber).filter(
               (blockNumber): blockNumber is bigint => blockNumber !== null && !timestamps.has(blockNumber),
             ))];
@@ -142,7 +125,7 @@ export default function ReceiptsPage() {
       <PageHeader
         eyebrow="ON-CHAIN HISTORY"
         title="A record for every outcome."
-        subtitle="Confirmed payments and closed blocked invoices, recorded on Aevum Testnet."
+        subtitle="Confirmed payments and closed invoices, recorded on Aevum Testnet."
         action={<StatusPill tone={state === "error" ? "error" : state === "ready" ? "good" : "neutral"}>{state === "loading" ? "Starting scan" : state === "scanning" ? "Scanning history" : state === "error" ? "Scan error" : `${receipts.length} receipts`}</StatusPill>}
       />
       {(agentError || error) && <div className="danger-box receipt-error">{agentError ?? `Could not finish scanning payment history. Showing receipts found so far. ${error}`}</div>}
@@ -157,7 +140,7 @@ export default function ReceiptsPage() {
         ) : receipts.length === 0 && state === "error" ? (
           <div className="empty-state">No receipts could be loaded because the history scan failed.</div>
         ) : receipts.length === 0 ? (
-          <div className="receipt-empty"><span>↗</span><b>No receipt activity yet</b><p>Paid invoices and closed blocked invoices will appear here.</p></div>
+          <div className="receipt-empty"><span>↗</span><b>No receipt activity yet</b><p>Paid invoices and closed invoices will appear here.</p></div>
         ) : (
           <div className="table-wrap">
             <table className="data-table">
