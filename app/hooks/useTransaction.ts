@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { waitForTransactionReceipt } from "wagmi/actions";
+import { waitForStipendTransaction } from "@/app/lib/transactions";
 import { useConfig } from "wagmi";
 
 export type TransactionState = {
@@ -22,16 +22,18 @@ export function useTransaction() {
       status: "pending",
       message: "Confirm the transaction in your wallet…",
     });
+    let hash: `0x${string}` | undefined;
     try {
-      const hash = await action();
+      hash = await action();
       setState({
         status: "pending",
         message: "Transaction submitted. Waiting for confirmation…",
         hash,
       });
-      const receipt = await waitForTransactionReceipt(config, { hash });
-      if (receipt.status !== "success")
-        throw new Error("The transaction reverted.");
+      hash = await waitForStipendTransaction(config, hash, (replacementHash) => {
+        hash = replacementHash;
+        setState({ status: "pending", message: "Waiting for transaction confirmation…", hash });
+      });
       setState({ status: "success", message: successMessage, hash });
       return hash;
     } catch (error) {
@@ -39,7 +41,7 @@ export function useTransaction() {
         error instanceof Error
           ? error.message.split("\n")[0]
           : "Transaction failed";
-      setState({ status: "error", message });
+      setState({ status: "error", message, hash });
       throw error;
     }
   }

@@ -17,12 +17,6 @@ type Decision = {
   reason?: string;
   transactionHash?: string;
 };
-type Invoice = {
-  id: string;
-  merchant: Address;
-  agent: Address;
-  amountUsd: string;
-};
 type RunSummary = {
   at: string;
   result: "completed" | "failed";
@@ -78,7 +72,6 @@ export default function AgentPage() {
     args: [agent ?? "0x0000000000000000000000000000000000000000"],
     query: { enabled: Boolean(agent) },
   });
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const [runState, setRunState] = useState<
     "idle" | "pending" | "success" | "error"
@@ -95,26 +88,6 @@ export default function AgentPage() {
     agent,
   );
 
-  const loadInvoices = useCallback(async () => {
-    try {
-      const response = await fetch("/api?action=invoices", {
-        cache: "no-store",
-      });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.error ?? "Could not read invoices.");
-      setInvoices(data.invoices as Invoice[]);
-      setLoadError("");
-    } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "Could not read invoices.",
-      );
-    }
-  }, []);
-  useEffect(() => {
-    void loadInvoices();
-  }, [loadInvoices]);
-
   const loadHealth = useCallback(async () => {
     try {
       const response = await fetch("/api?action=health", { cache: "no-store" });
@@ -122,6 +95,7 @@ export default function AgentPage() {
       if (!response.ok)
         throw new Error(data.message ?? "Could not load scheduler health.");
       setHealth(data as AgentHealth);
+      setLoadError("");
     } catch (error) {
       setLoadError(
         error instanceof Error
@@ -193,7 +167,7 @@ export default function AgentPage() {
               ? `Run complete · ${paidCount} invoice${paidCount === 1 ? "" : "s"} paid`
               : "Run complete · no eligible invoices to pay",
       );
-      await loadInvoices();
+      await loadHealth();
     } catch (error) {
       setRunState("error");
       setMessage(
@@ -310,9 +284,9 @@ export default function AgentPage() {
         <article className="card agent-stat">
           <span className="agent-stat-icon waiting">◷</span>
           <div>
-            <small>OPEN INVOICES</small>
-            <b>{invoices.length}</b>
-            <span>Waiting for review</span>
+            <small>UNPAID INVOICES</small>
+            <b>{health?.openInvoices ?? "—"}</b>
+            <span>Open and blocked invoices</span>
           </div>
         </article>
         <article className="card agent-stat">

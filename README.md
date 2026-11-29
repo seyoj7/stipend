@@ -101,6 +101,8 @@ The [`Stipend`](contract/contracts/stipend.sol) contract is a single-payer vault
 
 ## Agent backend
 
+Invoice list APIs (`GET /api?action=invoices` and `GET /api?action=blocked-invoices`) return one bounded page: `invoices`, `nextOffset`, `blockNumber`, and `totalEntries`. The default limit is 25 entries; the maximum is 50. Continue with `offset=<nextOffset>&blockNumber=<blockNumber>` until `nextOffset` is null. The snapshot block keeps pagination stable while payments and closures change the live lists. `totalEntries` counts underlying entries before filtering, so a page can be empty and still have a continuation. The invoice page loads open and blocked lists independently and provides Load more controls; Refresh starts a new snapshot.
+
 The server-side agent ([`backend/agent.ts`](backend/agent.ts)) runs when triggered from the `/agent` page or via a bearer-token API call. It:
 
 1. **Authenticates** — either by verifying a payer-signed message (from the UI) or a bearer token (`AGENT_RUN_TOKEN`).

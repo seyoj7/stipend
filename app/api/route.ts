@@ -3,6 +3,7 @@ import { runAgent } from "@/backend/agent";
 import {
   getAgentBlockedInvoices,
   getAgentOpenInvoices,
+  parseInvoicePageOptions,
 } from "@/backend/invoices";
 import { setLastAgentRun } from "@/backend/run-status";
 import { getAgentHealth, getAgentStatus } from "@/backend/status";
@@ -85,30 +86,25 @@ export async function GET(request: Request) {
     }
   }
 
-  if (action === "invoices") {
+  if (action === "invoices" || action === "blocked-invoices") {
+    let options;
     try {
-      const invoices = await getAgentOpenInvoices();
-      return NextResponse.json({ invoices });
+      options = parseInvoicePageOptions(new URL(request.url).searchParams);
     } catch (error) {
-      console.error("[stipend-agent] Invoice lookup failed", error);
-      return NextResponse.json(
-        { error: "Could not load open invoices." },
-        { status: 500 },
-      );
+      return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid pagination." }, { status: 400 });
     }
-  }
-
-  if (action === "blocked-invoices") {
     try {
-      const invoices = await getAgentBlockedInvoices();
+      const page = action === "invoices"
+        ? await getAgentOpenInvoices(options)
+        : await getAgentBlockedInvoices(options);
       return NextResponse.json(
-        { invoices },
+        page,
         { headers: { "Cache-Control": "no-store" } },
       );
     } catch (error) {
-      console.error("[stipend-agent] Blocked invoice lookup failed", error);
+      console.error("[stipend-agent] Invoice lookup failed", error);
       return NextResponse.json(
-        { error: "Could not load blocked invoices." },
+        { error: "Could not load invoices. Try refreshing the list." },
         { status: 500 },
       );
     }

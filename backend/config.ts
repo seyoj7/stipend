@@ -84,7 +84,10 @@ export async function command(args: (string | number)[]) {
   return data.result;
 }
 
-export async function acquireRunLease(scope: string, signature?: string) {
+export async function acquireRunLease(
+  scope: string,
+  authorization?: { payer: string; message: string },
+) {
   const key = `stipend:run:${scope.toLowerCase()}`;
   const owner = randomUUID();
   const acquired = await command([
@@ -105,14 +108,19 @@ export async function acquireRunLease(scope: string, signature?: string) {
       owner,
     ]);
   try {
-    if (signature) {
+    if (authorization) {
       const digest = createHash("sha256")
-        .update(signature.toLowerCase())
+        .update(
+          JSON.stringify([
+            authorization.payer.toLowerCase(),
+            authorization.message,
+          ]),
+        )
         .digest("hex");
       // Covers the entire validity interval, including future-dated signatures.
       const recorded = await command([
         "SET",
-        `stipend:signature:${scope.toLowerCase()}:${digest}`,
+        `stipend:authorization:${scope.toLowerCase()}:${digest}`,
         owner,
         "EX",
         180,

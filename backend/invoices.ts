@@ -17,7 +17,38 @@ type InvoiceRecord = OpenInvoice & {
 };
 type InvoiceListFunction = "getOpenInvoices" | "getBlockedInvoices";
 
-const PAGE_SIZE = 50n;
+export type InvoicePageOptions = {
+  offset: bigint;
+  limit: number;
+  blockNumber?: bigint;
+};
+
+export function parseInvoicePageOptions(
+  params: URLSearchParams,
+): InvoicePageOptions {
+  const offset = params.get("offset") ?? "0";
+  const limit = params.get("limit") ?? "25";
+  const block = params.get("blockNumber");
+  const validUint = (value: string) =>
+    /^\d{1,78}$/.test(value) && BigInt(value) < 2n ** 256n;
+  if (
+    !validUint(offset) ||
+    !/^\d{1,2}$/.test(limit) ||
+    Number(limit) < 1 ||
+    Number(limit) > 50 ||
+    (block !== null && !validUint(block)) ||
+    (BigInt(offset) > 0n && block === null)
+  ) {
+    throw new Error(
+      "Use offset >= 0, limit between 1 and 50, and the returned blockNumber for subsequent pages.",
+    );
+  }
+  return {
+    offset: BigInt(offset),
+    limit: Number(limit),
+    blockNumber: block === null ? undefined : BigInt(block),
+  };
+}
 
 // Called only while holding the agent's shared run lease. Rotate over a bounded
 // page so blocked history cannot starve newer invoices. Swap-and-pop removals
@@ -90,54 +121,53 @@ export async function getRunInvoiceBatch(
 async function readInvoiceList(
   agent: Address,
   functionName: InvoiceListFunction,
-): Promise<InvoiceRecord[]> {
-  const invoices: InvoiceRecord[] = [];
-  let offset = 0n;
-  const blockNumber = await publicClient.getBlockNumber();
+  options: InvoicePageOptions,
+) {
+  const { offset, limit } = options;
+  const blockNumber =
+    options.blockNumber ?? (await publicClient.getBlockNumber());
+  const [ids, total] = await publicClient.readContract({
+    address: STIPEND_ADDRESS,
+    abi: stipendAbi,
+    functionName,
+    args: [agent, offset, BigInt(limit)],
+    blockNumber,
+  });
 
-  while (true) {
-    const [ids, total] = await publicClient.readContract({
-      address: STIPEND_ADDRESS,
-      abi: stipendAbi,
-      functionName,
-      args: [agent, offset, PAGE_SIZE],
-      blockNumber,
-    });
+  const page = await Promise.all(
+    ids.map(async (id) => {
+      const record = await publicClient.readContract({
+        address: STIPEND_ADDRESS,
+        abi: stipendAbi,
+        functionName: "invoices",
+        args: [id],
+        blockNumber,
+      });
+      return {
+        id,
+        merchant: getAddress(record[0]),
+        agent: getAddress(record[1]),
+        amount: record[2],
+        paid: record[3],
+        closed: record[4],
+        blocked: record[5],
+      };
+    }),
+  );
 
-    const page = await Promise.all(
-      ids.map(async (id) => {
-        const record = await publicClient.readContract({
-          address: STIPEND_ADDRESS,
-          abi: stipendAbi,
-          functionName: "invoices",
-          args: [id],
-          blockNumber,
-        });
-        return {
-          id,
-          merchant: getAddress(record[0]),
-          agent: getAddress(record[1]),
-          amount: record[2],
-          paid: record[3],
-          closed: record[4],
-          blocked: record[5],
-        };
-      }),
-    );
-
-    invoices.push(
-      ...page.filter(
-        (invoice) =>
-          !invoice.paid &&
-          !invoice.closed &&
-          (functionName !== "getOpenInvoices" || !invoice.blocked),
-      ),
-    );
-    offset += PAGE_SIZE;
-    if (offset >= total) break;
-  }
-
-  return invoices;
+  const invoices = page.filter(
+    (invoice) =>
+      !invoice.paid &&
+      !invoice.closed &&
+      (functionName !== "getOpenInvoices" || !invoice.blocked),
+  );
+  const nextOffset = offset + BigInt(ids.length);
+  return {
+    invoices: invoices.map(toApiInvoice),
+    nextOffset: nextOffset < total ? nextOffset.toString() : null,
+    blockNumber: blockNumber.toString(),
+    totalEntries: total.toString(),
+  };
 }
 
 function toApiInvoice(
@@ -154,25 +184,11 @@ function toApiInvoice(
   };
 }
 
-export async function getOpenInvoices(
-  forAgent?: Address,
-): Promise<OpenInvoice[]> {
-  const agent = forAgent ?? getAgentAccount().address;
-  const invoices = await readInvoiceList(agent, "getOpenInvoices");
-  // The UI lists blocked history separately. Agent runs use getRunInvoiceBatch
-  // to revisit these entries when the contract permits payment again.
-  return invoices.filter((invoice) => !invoice.blocked);
-}
-
-export async function getAgentBlockedInvoices() {
+export async function getAgentBlockedInvoices(options: InvoicePageOptions) {
   const agent = getAgentAccount().address;
-  const invoices = await readInvoiceList(agent, "getBlockedInvoices");
-  return invoices
-    .filter((invoice) => !invoice.closed && !invoice.paid)
-    .map(toApiInvoice);
+  return readInvoiceList(agent, "getBlockedInvoices", options);
 }
 
-export async function getAgentOpenInvoices() {
-  const invoices = await getOpenInvoices();
-  return invoices.map(toApiInvoice);
+export async function getAgentOpenInvoices(options: InvoicePageOptions) {
+  return readInvoiceList(getAgentAccount().address, "getOpenInvoices", options);
 }

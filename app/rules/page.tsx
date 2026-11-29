@@ -3,7 +3,7 @@
 import "./page.css";
 import { useEffect, useState } from "react";
 import { formatUnits, isAddress, parseUnits, type Address } from "viem";
-import { waitForTransactionReceipt } from "wagmi/actions";
+import { waitForStipendTransaction } from "@/app/lib/transactions";
 import {
   useAccount,
   useConfig,
@@ -205,14 +205,16 @@ export default function RulesPage() {
       await tx.execute(async () => {
         if ((allowance.data ?? 0n) < value) {
           const approval = await writeContractAsync({
+            chainId: aevum.id,
             address: tusd8Address,
             abi: tokenAbi,
             functionName: "approve",
             args: [stipendAddress, value],
           });
-          await waitForTransactionReceipt(config, { hash: approval });
+          await waitForStipendTransaction(config, approval);
         }
         return writeContractAsync({
+          chainId: aevum.id,
           address: stipendAddress,
           abi: stipendAbi,
           functionName: "deposit",

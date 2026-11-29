@@ -39,7 +39,7 @@ export async function runAgent(
   const deadline = Date.now() + RUN_BUDGET_MS;
   const nowSeconds = Math.floor(Date.now() / 1000);
 
-  let signedSignatureToRecord: string | undefined;
+  let signedAuthorization: { payer: string; message: string } | undefined;
   let authorized = isAuthorizedAgentRun(authorization);
   if (
     !authorized &&
@@ -66,8 +66,7 @@ export async function runAgent(
           message,
           signature: signedRequest.signature,
         });
-        if (authorized)
-          signedSignatureToRecord = signedRequest.signature.toLowerCase();
+        if (authorized) signedAuthorization = { payer, message };
       } catch {
         authorized = false;
       }
@@ -82,7 +81,7 @@ export async function runAgent(
   // Scope the lease to the signing wallet, including across different vaults.
   const lease = await acquireRunLease(
     `44005:${account.address}`,
-    signedSignatureToRecord,
+    signedAuthorization,
   );
   if (lease.status === "replayed") {
     return { status: 401, body: { error: "Run request already used" } };
