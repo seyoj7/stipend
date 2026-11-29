@@ -2,6 +2,7 @@ import "server-only";
 import { getAgentAccount, STIPEND_ADDRESS } from "./config";
 import { publicClient, stipendAbi } from "./chain";
 import { getLastAgentRun } from "./run-status";
+import { isLlmConfigured } from "./llm";
 
 export function getAgentStatus() {
   return { agent: getAgentAccount().address };
@@ -32,6 +33,7 @@ export async function getAgentHealth() {
       agentRevoked: null,
       openInvoices: null,
       lastRun,
+      llmConfigured: isLlmConfigured(),
       message:
         "Agent key is missing or invalid. Set AGENT_PRIVATE_KEY in the server environment.",
     };
@@ -65,5 +67,6 @@ export async function getAgentHealth() {
     agentRevoked: policy[5],
     openInvoices: Number(invoiceList[1]),
     lastRun,
+    llmConfigured: isLlmConfigured(),
   };
 }

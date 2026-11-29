@@ -1,5 +1,6 @@
 import "server-only";
 import { command, STIPEND_ADDRESS } from "./config";
+import type { AgentDecision } from "@/app/lib/agent-types";
 
 export type AgentRunSummary = {
   at: string;
@@ -7,6 +8,9 @@ export type AgentRunSummary = {
   paid: number;
   blocked: number;
   errors: number;
+  skipped?: number;
+  flagged?: number;
+  decisions?: AgentDecision[];
 };
 
 const key = `stipend:last-run:44005:${STIPEND_ADDRESS.toLowerCase()}`;

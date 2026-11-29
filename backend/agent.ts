@@ -7,15 +7,11 @@ import {
 } from "./config";
 import { getAgentWalletClient, publicClient, stipendAbi } from "./chain";
 import { getRunInvoiceBatch } from "./invoices";
+import { getPaymentContext } from "./payment-context";
+import { isLlmConfigured, reviewInvoices, type InvoiceRecommendation } from "./llm";
+import type { AgentDecision } from "@/app/lib/agent-types";
 
-type Decision = {
-  invoiceId: string;
-  merchant?: string;
-  amount?: string;
-  decision: "blocked" | "paid" | "rejected" | "error";
-  reason?: string;
-  transactionHash?: string;
-};
+type Decision = AgentDecision;
 
 function logDecision(decision: Decision) {
   console.info(
@@ -91,6 +87,9 @@ export async function runAgent(
   }
   let uncertainSubmission = false;
   try {
+    if (!isLlmConfigured()) {
+      return { status: 503, body: { error: "Configure the agent before running payment reviews. No payments submitted." } };
+    }
     const [latestNonce, pendingNonce, paused] = await Promise.all([
       publicClient.getTransactionCount({
         address: account.address,
@@ -126,6 +125,23 @@ export async function runAgent(
     });
     const { invoices } = batch;
     const decisions: Decision[] = [];
+    let recommendations: InvoiceRecommendation[] = [];
+    if (invoices.length) {
+      try {
+        const context = await getPaymentContext(account.address, invoices);
+        recommendations = await reviewInvoices(context, deadline - 20_000);
+      } catch {
+        // Review the complete batch before the first submission. Any failure
+        // prevents every payment in this run; there is no rules-only fallback.
+        const failures: Decision[] = invoices.map((invoice) => ({
+          invoiceId: invoice.id.toString(), merchant: invoice.merchant, amount: invoice.amount.toString(),
+          decision: "error", reason: "llm_review_failed",
+          explanation: "Agent review was unavailable or invalid. No payments were submitted in this run.",
+        }));
+        failures.forEach(logDecision);
+        return { status: 200, body: { agent: account.address, processed: failures.length, decisions: failures, deferred: batch.deferred } };
+      }
+    }
 
     for (const invoice of invoices) {
       if (
@@ -133,6 +149,17 @@ export async function runAgent(
         Date.now() >= deadline - 20_000
       )
         break;
+      const recommendation = recommendations.find((item) => item.invoiceId === invoice.id.toString())!;
+      if (recommendation.decision !== "pay") {
+        const result: Decision = {
+          invoiceId: invoice.id.toString(), merchant: invoice.merchant, amount: invoice.amount.toString(),
+          decision: recommendation.decision === "skip" ? "skipped" : "flagged",
+          llmDecision: recommendation.decision, explanation: recommendation.explanation,
+        };
+        logDecision(result);
+        decisions.push(result);
+        continue;
+      }
       let hash: `0x${string}` | undefined;
       try {
         // Retain the lease if submission or confirmation has an uncertain outcome.
@@ -172,6 +199,8 @@ export async function runAgent(
           invoiceId: invoice.id.toString(),
           merchant: invoice.merchant,
           amount: invoice.amount.toString(),
+          llmDecision: "pay",
+          explanation: recommendation.explanation,
           decision: paid ? "paid" : rejected ? "blocked" : "error",
           reason: paid
             ? undefined
@@ -188,6 +217,8 @@ export async function runAgent(
           merchant: invoice.merchant,
           amount: invoice.amount.toString(),
           decision: "error",
+          llmDecision: "pay",
+          explanation: recommendation.explanation,
           reason: error instanceof Error ? error.message : "unknown_error",
           transactionHash: hash,
         };

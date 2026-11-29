@@ -376,3 +376,7 @@
     padding-top: 4px;
   }
 }
+.decision-mark.skipped { background: #eef1f4; color: #596777; }
+.decision-mark.flagged { background: #fff3d6; color: #8a6014; }
+.decision-recommendation { display: block; margin: 5px 0; color: #52675a; font-size: 10px; font-weight: 700; text-transform: capitalize; }
+.agent-review-summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; color: #718078; font-size: 11px; }

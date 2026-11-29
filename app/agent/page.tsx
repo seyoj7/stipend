@@ -4,30 +4,28 @@ import "./page.css";
 import { useCallback, useEffect, useState } from "react";
 import { useAccount, useReadContract, useSignMessage } from "wagmi";
 import type { Address } from "viem";
+import type { AgentDecision } from "@/app/lib/agent-types";
 import { PageHeader } from "@/app/components/PageHeader";
 import { StatusPill } from "@/app/components/StatusPill";
 import { useAgentAddress } from "@/app/hooks/useAgentAddress";
 import { aevum, stipendAbi, stipendAddress } from "@/app/lib/stipend";
 
-type Decision = {
-  invoiceId: string;
-  merchant?: Address;
-  amount?: string;
-  decision: "blocked" | "paid" | "rejected" | "error";
-  reason?: string;
-  transactionHash?: string;
-};
+type Decision = AgentDecision;
 type RunSummary = {
   at: string;
   result: "completed" | "failed";
   paid: number;
   blocked: number;
   errors: number;
+  skipped?: number;
+  flagged?: number;
+  decisions?: Decision[];
 };
 type AgentHealth = {
   agentAddress: Address | null;
   contractAddress: Address;
   keyConfigured: boolean;
+  llmConfigured: boolean;
   vaultPaused: boolean | null;
   agentRevoked: boolean | null;
   openInvoices: number | null;
@@ -85,7 +83,7 @@ export default function AgentPage() {
     payer.data &&
     address.toLowerCase() === payer.data.toLowerCase() &&
     chainId === aevum.id &&
-    agent,
+    agent && health?.llmConfigured,
   );
 
   const loadHealth = useCallback(async () => {
@@ -95,6 +93,7 @@ export default function AgentPage() {
       if (!response.ok)
         throw new Error(data.message ?? "Could not load scheduler health.");
       setHealth(data as AgentHealth);
+      setDecisions(data.lastRun?.decisions ?? []);
       setLoadError("");
     } catch (error) {
       setLoadError(
@@ -158,15 +157,11 @@ export default function AgentPage() {
             }
           : current,
       );
-      setMessage(
-        errorRunCount
-          ? `Run finished with ${errorRunCount} error(s); ${paidCount} invoice(s) paid. Check the decisions below.`
-          : result.deferred
-            ? `Batch finished: ${paidCount} invoice(s) paid. More invoices remain for the next run.`
-            : paidCount
-              ? `Run complete · ${paidCount} invoice${paidCount === 1 ? "" : "s"} paid`
-              : "Run complete · no eligible invoices to pay",
-      );
+      const skipped = (result.decisions as Decision[]).filter((item) => item.decision === "skipped").length;
+      const flagged = (result.decisions as Decision[]).filter((item) => item.decision === "flagged").length;
+      setMessage(errorRunCount
+        ? `Review finished with ${errorRunCount} error(s); ${paidCount} invoice(s) paid. See the decisions below.`
+        : `Review complete: ${paidCount} paid, ${skipped} skipped, ${flagged} flagged.${result.deferred ? " More invoices remain for the next run." : ""}`);
       await loadHealth();
     } catch (error) {
       setRunState("error");
@@ -207,6 +202,7 @@ export default function AgentPage() {
       {(agentError || loadError) && (
         <div className="danger-box agent-alert">{agentError ?? loadError}</div>
       )}
+      {health && !health.llmConfigured && <div className="warning-box agent-alert">Agent is not configured. Configure the agent on the server to enable payment reviews. Payments are disabled.</div>}
       <section className="card agent-command-card">
         <div className="agent-command-main">
           <div className="agent-glyph">✳</div>
@@ -219,9 +215,9 @@ export default function AgentPage() {
                 </span>
               )}
             </div>
-            <h2>Invoice payment agent</h2>
+            <h2>Agent</h2>
             <p>
-              Reviews open invoices, checks limits, and pays eligible merchants
+              The agent reviews amounts, allowance, and spending history before paying merchants
               from the vault.
             </p>
           </div>
@@ -306,6 +302,11 @@ export default function AgentPage() {
           </div>
         </article>
       </section>
+      <div className="agent-review-summary">
+        <span>{decisions.filter((item) => item.decision === "skipped").length} skipped</span>
+        <span>{decisions.filter((item) => item.decision === "flagged").length} flagged for review</span>
+        <span>Skipped and flagged invoices remain unpaid.</span>
+      </div>
       <section className="card agent-health-card" aria-live="polite">
         <div className="agent-health-copy">
           <span className="agent-wallet-label">SCHEDULER STATUS</span>
@@ -338,7 +339,7 @@ export default function AgentPage() {
         <div className="agent-log-heading">
           <div>
             <h2>Decision log</h2>
-            <p>Each invoice receives an explicit policy check.</p>
+            <p>Agent recommends pay, skip, or flag. Confirmed contract outcomes are shown separately.</p>
           </div>
           <StatusPill tone="neutral">{decisions.length} decisions</StatusPill>
         </div>
@@ -359,18 +360,11 @@ export default function AgentPage() {
                 </span>
                 <div className="decision-details">
                   <b>
-                    {decision.decision === "paid"
-                      ? `Paid invoice #${decision.invoiceId}`
-                      : decision.decision === "blocked"
-                        ? `Blocked invoice #${decision.invoiceId}`
-                        : decision.decision === "rejected"
-                          ? `Rejected invoice #${decision.invoiceId}`
-                          : `Payment error · invoice #${decision.invoiceId}`}
+                    {({ paid: "Paid", blocked: "Blocked by contract", rejected: "Rejected", skipped: "Skipped", flagged: "Flagged for review", error: "Payment error" })[decision.decision]} · invoice #{decision.invoiceId}
                   </b>
-                  <small>
-                    {reasonLabel(decision.reason) ??
-                      `Paid ${decision.amount ? (Number(decision.amount) / 1_000_000).toFixed(2) : ""} tUSD8 to ${decision.merchant ?? "merchant"}`}
-                  </small>
+                  {decision.llmDecision && <span className="decision-recommendation">Agent: {decision.llmDecision}</span>}
+                  <small>{decision.explanation ?? reasonLabel(decision.reason) ?? "Confirmed on-chain payment."}</small>
+                  {decision.reason && decision.explanation && <small>Outcome: {reasonLabel(decision.reason)}</small>}
                 </div>
                 {decision.transactionHash && (
                   <a

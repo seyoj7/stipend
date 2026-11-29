@@ -81,7 +81,7 @@ def run_once(url, token):
                 if not isinstance(decisions, list) or any(
                     not isinstance(item, dict)
                     or item.get("decision")
-                    not in ("paid", "blocked", "rejected", "error")
+                    not in ("paid", "blocked", "rejected", "skipped", "flagged", "error")
                     for item in decisions
                 ):
                     log("HTTP 200: invalid decision array.", error=True)
@@ -99,7 +99,9 @@ def run_once(url, token):
                     isinstance(item, dict) and item.get("decision") == "error"
                     for item in decisions
                 )
-                log(f"HTTP 200: paid={paid}, blocked={blocked}, errors={errors}.")
+                skipped = sum(item.get("decision") == "skipped" for item in decisions)
+                flagged = sum(item.get("decision") == "flagged" for item in decisions)
+                log(f"HTTP 200: paid={paid}, blocked={blocked}, skipped={skipped}, flagged={flagged}, errors={errors}.")
                 if data.get("deferred"):
                     log("More invoices remain for the next scheduled run.")
                 return "failure" if errors else "success"

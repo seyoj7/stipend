@@ -65,4 +65,4 @@ Each attempt logs its UTC time, HTTP status, and decision counts. The run token 
 
 Keep `.env` private and never commit it. The included `.gitignore` already excludes it.
 
-The API processes bounded batches. A `deferred: true` response means remaining invoices will be picked up on the next interval. HTTP 200 with errored decisions is logged as a failure without immediate resubmission; the next interval can retry. Production app instances must share the Redis settings documented in the root README.
+The API processes bounded batches. A `deferred: true` response means remaining invoices will be picked up on the next interval. The scheduler accepts and logs the agent's `skipped` and `flagged` outcomes as successful reviews with no payment. HTTP 200 with errored decisions is logged as a failure without immediate resubmission; the next interval can retry. A failed agent review submits no payments. Production app instances must share the Redis settings and have `NVIDIA_API_KEY` configured in the app as documented in the root README. The scheduler still needs only its existing run token.

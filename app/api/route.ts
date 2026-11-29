@@ -7,11 +7,10 @@ import {
 } from "@/backend/invoices";
 import { setLastAgentRun } from "@/backend/run-status";
 import { getAgentHealth, getAgentStatus } from "@/backend/status";
+import type { AgentDecision } from "@/app/lib/agent-types";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
-
-type RunDecision = { decision?: string };
 
 async function handleRun(
   request: Request,
@@ -24,7 +23,7 @@ async function handleRun(
     );
     if (result.status === 200) {
       const decisions =
-        (result.body as { decisions?: RunDecision[] }).decisions ?? [];
+        (result.body as { decisions?: AgentDecision[] }).decisions ?? [];
       await setLastAgentRun({
         at: new Date().toISOString(),
         result: decisions.some((item) => item.decision === "error")
@@ -35,6 +34,9 @@ async function handleRun(
           (item) => item.decision === "blocked" || item.decision === "rejected",
         ).length,
         errors: decisions.filter((item) => item.decision === "error").length,
+        skipped: decisions.filter((item) => item.decision === "skipped").length,
+        flagged: decisions.filter((item) => item.decision === "flagged").length,
+        decisions,
       });
     } else if (result.status >= 500) {
       await setLastAgentRun({

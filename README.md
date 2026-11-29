@@ -1,132 +1,107 @@
 # Stipend
 
-An allowance for your AI agent, enforced by a smart contract.
+**An allowance for your AI agent, enforced by a smart contract.**
 
-Built for the **Aevum Builder Challenge** on the Aevum testnet (chain ID 44005).
+![Stipend banner](public/Stipend%20Banner.png)
 
----
+Stipend lets an agent pay merchant invoices from a funded vault, within spending rules set by the payer. The agent reviews each batch using invoice amounts, available allowance, and spending history. The smart contract checks every payment before funds move.
 
-Stipend is a spending wallet for AI agents. You deposit tUSD8 into a vault and give an agent a limited permission. The agent can pay merchant invoices, but only inside the rules you set. Every rule is checked on-chain, every time, so even a buggy or manipulated agent cannot overspend.
+Built for the **Aevum Builder Challenge** on **Aevum Testnet**.
+
+## Why Stipend
+
+An agent that can spend needs clear boundaries. Stipend gives the payer control over the budget, payment size, approved merchants, and permission window, while letting the agent handle routine payment decisions.
+
+Funds stay in the vault. The agent's wallet submits payment requests; approved payments move directly from the vault to the merchant. The payer can revoke permission, pause payments, or withdraw available funds.
 
 ## How it works
 
-1. **Fund the vault.** The payer deposits tUSD8 into the Stipend contract.
-2. **Set the rules.** For one agent address: a total budget, a per-payment cap, a daily limit, an expiry, and a list of approved merchants.
-3. **Merchants send invoices.** A merchant wallet must first be on that agent's approved-merchant allowlist. It then calls `createInvoice(agent, amount)`; unapproved wallets are rejected.
-4. **The agent pays.** The agent calls `payInvoice`. The contract checks every rule.
-   - **Pass:** tUSD8 moves from the vault straight to the merchant and `InvoicePaid` is emitted.
-   - **Fail:** nothing moves and `PaymentRejected` is emitted with a reason code.
-5. **Stay in control.** The payer can revoke or reinstate the agent, reset its lifetime spent counter, pause the vault, withdraw accounted funds, or sweep tokens sent directly to the contract above its accounted balance.
+1. **Fund the vault.** The payer deposits tUSD8 into the contract.
+2. **Set the allowance.** Choose a total budget, per-payment cap, daily limit, expiry, and approved merchants.
+3. **Receive invoices.** Approved merchants create invoices for the agent from their own wallets.
+4. **Let the agent review.** The agent recommends paying, skipping, or flagging each invoice and explains its decision.
+5. **Settle within the rules.** Only pay recommendations reach payment submission. The contract independently checks every rule before transferring funds.
+6. **Review the outcomes.** The app shows agent explanations, confirmed payments, blocked attempts, and closed invoices.
 
-The blockchain is the source of truth for funds, policies, and invoices. Production agent runs use a shared Redis database for run leases, short-lived signature replay protection, invoice scan positions, and the latest run summary used by scheduler health.
+## Decisions you can inspect
 
-## Roles and current limits
+The agent considers invoice amounts and merchant approval alongside the vault balance, remaining total and daily allowances, and recent confirmed payments.
 
-- **Payer.** The wallet that deployed the contract is the only payer. Only the payer can deposit, withdraw, set the agent's spending rules, approve merchants, revoke or reinstate the agent, reset spent, pause the vault, and sweep stray tokens.
-- **Agent.** A separate wallet whose key stays on the server. It can only pay invoices, and only inside the payer's rules. The funds stay in the vault, never in the agent wallet.
-- **Merchant.** Any wallet the payer has approved. Approved merchants can create invoices for the agent from their own wallet. Unapproved wallets are blocked, and the app shows "Your wallet is not an approved merchant for this agent."
-- **Other users.** If a different wallet connects, it can view the app, but it can't change the vault unless it is the payer. To try a second user, approve their wallet as a merchant.
-- **Current limit.** This version has one payer and one agent. Multi-user vaults, where each wallet has its own vault, agents and rules, are planned as the next step.
+| Decision | What it means | What happens to the invoice |
+| --- | --- | --- |
+| **Pay** | The agent recommends a payment that fits the available funds and allowance. | Submitted to the contract, which can still reject it if a rule fails. |
+| **Skip** | The payment should wait, such as when funds or allowance are insufficient. | Stays unpaid for a later review. |
+| **Flag** | A pattern or concern warrants payer attention, such as potentially repeated payments. | Stays unpaid and appears with an explanation. |
+
+A flag is a recommendation for review, not a permanent payment hold. Later runs can reconsider skipped and flagged invoices. The payer or the invoice's merchant can close an unwanted invoice to prevent payment.
+
+The agent reviews the complete batch before any payment is submitted. If that review fails or returns an invalid plan, **no payments are submitted in that run**.
+
+## Spending rules enforced on-chain
+
+| Guardrail | Protection |
+| --- | --- |
+| **Total budget** | Payments cannot exceed the agent's remaining total allowance. |
+| **Per-payment cap** | Each invoice must fit the maximum payment size. |
+| **Daily limit** | Daily spending is bounded and resets at 00:00 UTC. |
+| **Permission expiry** | Payments stop after the policy expires. |
+| **Merchant approval** | Only merchants approved for that agent can receive payment. |
+| **Revocation** | The payer can disable the agent's payment permission. |
+| **Vault pause** | The payer can stop all agent payments until the vault is unpaused. |
+| **Invoice integrity** | Paid or closed invoices cannot be paid again, and only the assigned agent can settle an invoice. |
+
+Changing spending limits preserves the existing spent counter and revocation state. Resetting spending and reinstating the agent are separate payer actions.
+
+## Inside the app
+
+| Page | Experience |
+| --- | --- |
+| **Dashboard** | View vault funds, remaining allowance, daily spending, and agent permission. Pause the vault or manage the agent's access. |
+| **Rules** | Set spending limits, approve merchants, and deposit or withdraw tUSD8. |
+| **Invoices** | Create merchant invoices, browse open and blocked requests, and close unpaid invoices. |
+| **Agent** | Authorize a run, inspect pay/skip/flag explanations, and see the latest run's outcomes and scheduler status. |
+| **Receipts** | Browse on-chain records of confirmed payments and closed invoices. |
+
+The payer can trigger a run with a wallet signature. Scheduled runs use the same review and payment checks, and their latest decisions also appear on the Agent page.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Payer["🧑 Payer"] -- "deposit + set rules" --> Contract["📜 Stipend Contract"]
-    Merchant["🏪 Merchant"] -- "createInvoice" --> Contract
-    Payer -- "authorize run" --> Frontend["🖥️ Next.js App"]
-    Frontend -- "trigger agent" --> Agent["🤖 Agent Backend"]
-    Agent -- "payInvoice" --> Contract
-    Contract -- "tUSD8" --> Merchant
+    Payer[Payer] -->|Fund and set rules| Vault[Smart contract vault]
+    Merchant[Merchant] -->|Invoice| Agent[Agent]
+    Agent -->|Request payment| Vault
+    Vault -->|tUSD8| Merchant
 ```
 
-## Tech stack
+The blockchain is the source of truth for funds, policies, invoices, and settlement. Shared coordination keeps agent runs from overlapping and protects signed run requests from replay. Bounded batches keep work manageable as invoice history grows.
 
-| Layer             | Technology                                                           |
-| ----------------- | -------------------------------------------------------------------- |
-| Smart contract    | Solidity 0.8.34, OpenZeppelin (ReentrancyGuard, Pausable, SafeERC20) |
-| Contract tooling  | Hardhat 3, Hardhat Ignition, viem                                    |
-| Frontend          | Next.js 16 (App Router), React 19, TypeScript                        |
-| Wallet connection | RainbowKit, wagmi, viem                                              |
-| Blockchain        | Aevum Testnet (chain 44005, RPC `https://rpc-test.qday.info`)        |
-| Token             | tUSD8 (6 decimals) at `0x456569838f1d43009A91ebA4263147Afd7233483`   |
+The agent uses public invoice and chain data. Its signing key and service credentials stay on the server. Recent payment history is a limited sample; current allowance and spending totals come directly from contract accounting.
 
-## Deployed contract
+## Built with
 
-| Item             | Value                                                                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Layer | Technology |
+| --- | --- |
+| Smart contract | Solidity, OpenZeppelin |
+| Contract tooling | Hardhat, Hardhat Ignition, viem |
+| Application | Next.js, React, TypeScript |
+| Wallet connection | RainbowKit, wagmi |
+| Agent | Server-side language model review with strict response and budget validation |
+| Coordination | Redis |
+| Scheduler | Python |
+| Network | Aevum Testnet, chain ID 44005 |
+| Payment token | tUSD8, six decimal places |
+
+## Testnet deployment
+
+| Item | Reference |
+| --- | --- |
 | Stipend contract | [`0x2C6B1E294FE5E5729360aAC73e817800BEB675cf`](https://explorer-test.qday.info/address/0x2C6B1E294FE5E5729360aAC73e817800BEB675cf) |
-| Network          | Aevum Testnet (chain 44005)                                                                                                        |
-| Explorer         | [explorer-test.qday.info](https://explorer-test.qday.info)                                                                         |
+| tUSD8 token | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
+| Explorer | [Aevum Testnet Explorer](https://explorer-test.qday.info) |
 
-## Smart contract
+## Current scope
 
-The [`Stipend`](contract/contracts/stipend.sol) contract is a single-payer vault built on OpenZeppelin's `ReentrancyGuard`, `Pausable`, and `SafeERC20`.
+The app currently serves one payer-owned vault and one configured agent. Approved merchant wallets can create invoices; other connected wallets can view the app without gaining control of the vault.
 
-### Key concepts
-
-- **Payer** — the wallet that deploys and owns the vault. Only the payer can deposit, withdraw, sweep excess tokens, set policies, approve merchants, revoke or reinstate agents, reset an agent's spent counter, or pause and unpause the contract.
-- **Policy** — per-agent spending rules stored on-chain: `totalBudget`, `perPaymentCap`, `dailyLimit`, `expiry`, `spent`, and `revoked`. Updating limits preserves `spent` and `revoked`; use `resetSpent(agent)` or `reinstate(agent)` explicitly for those actions.
-- **Merchant allowlist** — a mapping of `(agent, merchant) → bool`. Only approved merchants can be paid.
-- **Invoice** — created by an approved merchant with `createInvoice(agent, amount)`. The caller is recorded as the merchant; the transaction reverts unless that caller is approved for the specified agent.
-- **Payment** — the agent calls `payInvoice(invoiceId)`. The contract runs through every rejection check before moving tokens.
-- **Blocked and closed invoices** — an on-chain policy rejection is recorded in blocked history and removed from the app's open invoice queue. The invoice's merchant or the payer can close any unpaid invoice from `/invoices`, including one that has never been rejected. Closed invoices leave the blocked section and appear in `/receipts` with a **Closed** status; they cannot be paid.
-
-### Rejection reasons
-
-| Code                       | Reason                                        |
-| -------------------------- | --------------------------------------------- |
-| `None`                     | No rejection; payment can proceed             |
-| `Revoked`                  | Agent permission was revoked by the payer     |
-| `Expired`                  | Policy expiry timestamp has passed            |
-| `MerchantNotAllowed`       | Merchant is not on the agent's allowlist      |
-| `PaymentCapExceeded`       | Invoice amount exceeds the per-payment cap    |
-| `BudgetExceeded`           | Payment would exceed the total budget         |
-| `DailyLimitExceeded`       | Payment would exceed the daily spending limit |
-| `InvoiceAlreadyPaid`       | Invoice was already settled                   |
-| `InsufficientVaultBalance` | Vault does not hold enough tUSD8              |
-| `WrongAgent`               | Invoice is assigned to a different agent      |
-| `InvoiceNotFound`          | No invoice exists for the requested ID        |
-
-## Frontend pages
-
-| Route        | Purpose                                                                                                           |
-| ------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `/`          | Landing page — explains how Stipend works                                                                         |
-| `/dashboard` | Vault overview: balance, agent allowance, daily spend, quick stats                                                |
-| `/rules`     | Set spending policy (budget, cap, daily limit, expiry), manage the merchant allowlist, deposit and withdraw tUSD8 |
-| `/invoices`  | Create invoices, review open invoices, inspect blocked invoices, and close unpaid invoices                        |
-| `/agent`     | Trigger an agent run — the payer signs a message to authorize the server-side agent to process open invoices      |
-| `/receipts`  | On-chain history of paid invoices and closed invoices                                                             |
-
-## Agent backend
-
-Invoice list APIs (`GET /api?action=invoices` and `GET /api?action=blocked-invoices`) return one bounded page: `invoices`, `nextOffset`, `blockNumber`, and `totalEntries`. The default limit is 25 entries; the maximum is 50. Continue with `offset=<nextOffset>&blockNumber=<blockNumber>` until `nextOffset` is null. The snapshot block keeps pagination stable while payments and closures change the live lists. `totalEntries` counts underlying entries before filtering, so a page can be empty and still have a continuation. The invoice page loads open and blocked lists independently and provides Load more controls; Refresh starts a new snapshot.
-
-The server-side agent ([`backend/agent.ts`](backend/agent.ts)) runs when triggered from the `/agent` page or via a bearer-token API call. It:
-
-1. **Authenticates** — either by verifying a payer-signed message (from the UI) or a bearer token (`AGENT_RUN_TOKEN`).
-2. **Reads a bounded page of unpaid invoices** — scans at most 10 invoices per run and saves its position in Redis. Each run resumes from that position and wraps at the end, so blocked invoices cannot prevent newer requests from being reached. Previously blocked invoices are checked with a read-only contract simulation and retried when payment becomes possible, such as after funding or a daily reset. Continued rejections do not consume transaction gas.
-3. **Coordinates and bounds each run**: acquires a shared lease for the agent wallet, checks pending transactions and the pause state, and processes at most 10 invoices within a 90-second work budget. Remaining invoices wait for the next run.
-4. **Submits `payInvoice`** — uses the agent's private key for eligible invoices and for policy-blocked attempts so the contract can record the rejection.
-5. **Logs and returns confirmed outcomes**: contract events determine `paid` or `blocked`; failed submissions, reverted transactions, and missing outcomes are `error`. Partial batches include `deferred: true`. An uncertain submission retains the 360-second lease until expiry; later runs also check pending nonces.
-
-## Run your own scheduler
-
-The run endpoint does not start a background job. A separate scheduler program calls `POST /api?action=run` on a timer and sends `Authorization: Bearer <AGENT_RUN_TOKEN>`. The standalone Python scheduler is in [`stipend-scheduler/`](stipend-scheduler/README.md); it can run continuously or be called once by cron or Windows Task Scheduler.
-
-Create a long random token and set it as `AGENT_RUN_TOKEN` in the app's server environment. For example, generate one with Python:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
-
-Put the same token in the scheduler's `.env` as `STIPEND_RUN_TOKEN`. Never put the token in the run URL, and never commit the `.env` file.
-
-### If the scheduler fails
-
-- Nothing is lost. Invoices stay open and unpaid on-chain, and the vault funds stay safe.
-- The next successful call picks up every open invoice.
-- Payments resume only while the policy has not expired, so set a long enough expiry.
-- Use the health endpoint (`GET /api?action=health`) or the Agent page warning to notice a stopped scheduler.
-- Use a long random run token, and never commit the `.env` file.
+Invoices contain a merchant, agent, and amount. The agent evaluates those details and available spending history; it does not receive invoice descriptions or proof of goods delivered. Payments and invoice closures are recorded on-chain, while agent recommendations and explanations are stored off-chain.
