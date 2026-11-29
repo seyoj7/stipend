@@ -53,7 +53,8 @@ export function parseRecommendations(
       Object.keys(value).sort().join() !== "decision,explanation,invoiceId" ||
       typeof value.invoiceId !== "string" ||
       seen.has(value.invoiceId) ||
-        typeof value.decision !== "string" || !["pay", "skip", "flag"].includes(value.decision) ||
+      typeof value.decision !== "string" ||
+      !["pay", "skip", "flag"].includes(value.decision) ||
       typeof value.explanation !== "string" ||
       !value.explanation.trim() ||
       value.explanation.length > 240

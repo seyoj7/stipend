@@ -2,8 +2,6 @@
 
 **An allowance for your AI agent, enforced by a smart contract.**
 
-![Stipend banner](public/Stipend%20Banner.png)
-
 Stipend lets an agent pay merchant invoices from a funded vault, within spending rules set by the payer. The agent reviews each batch using invoice amounts, available allowance, and spending history. The smart contract checks every payment before funds move.
 
 Built for the **Aevum Builder Challenge** on **Aevum Testnet**.
@@ -27,11 +25,11 @@ Funds stay in the vault. The agent's wallet submits payment requests; approved p
 
 The agent considers invoice amounts and merchant approval alongside the vault balance, remaining total and daily allowances, and recent confirmed payments.
 
-| Decision | What it means | What happens to the invoice |
-| --- | --- | --- |
-| **Pay** | The agent recommends a payment that fits the available funds and allowance. | Submitted to the contract, which can still reject it if a rule fails. |
-| **Skip** | The payment should wait, such as when funds or allowance are insufficient. | Stays unpaid for a later review. |
-| **Flag** | A pattern or concern warrants payer attention, such as potentially repeated payments. | Stays unpaid and appears with an explanation. |
+| Decision | What it means                                                                         | What happens to the invoice                                           |
+| -------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **Pay**  | The agent recommends a payment that fits the available funds and allowance.           | Submitted to the contract, which can still reject it if a rule fails. |
+| **Skip** | The payment should wait, such as when funds or allowance are insufficient.            | Stays unpaid for a later review.                                      |
+| **Flag** | A pattern or concern warrants payer attention, such as potentially repeated payments. | Stays unpaid and appears with an explanation.                         |
 
 A flag is a recommendation for review, not a permanent payment hold. Later runs can reconsider skipped and flagged invoices. The payer or the invoice's merchant can close an unwanted invoice to prevent payment.
 
@@ -39,66 +37,60 @@ The agent reviews the complete batch before any payment is submitted. If that re
 
 ## Spending rules enforced on-chain
 
-| Guardrail | Protection |
-| --- | --- |
-| **Total budget** | Payments cannot exceed the agent's remaining total allowance. |
-| **Per-payment cap** | Each invoice must fit the maximum payment size. |
-| **Daily limit** | Daily spending is bounded and resets at 00:00 UTC. |
-| **Permission expiry** | Payments stop after the policy expires. |
-| **Merchant approval** | Only merchants approved for that agent can receive payment. |
-| **Revocation** | The payer can disable the agent's payment permission. |
-| **Vault pause** | The payer can stop all agent payments until the vault is unpaused. |
+| Guardrail             | Protection                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| **Total budget**      | Payments cannot exceed the agent's remaining total allowance.                                    |
+| **Per-payment cap**   | Each invoice must fit the maximum payment size.                                                  |
+| **Daily limit**       | Daily spending is bounded and resets at 00:00 UTC.                                               |
+| **Permission expiry** | Payments stop after the policy expires.                                                          |
+| **Merchant approval** | Only merchants approved for that agent can receive payment.                                      |
+| **Revocation**        | The payer can disable the agent's payment permission.                                            |
+| **Vault pause**       | The payer can stop all agent payments until the vault is unpaused.                               |
 | **Invoice integrity** | Paid or closed invoices cannot be paid again, and only the assigned agent can settle an invoice. |
 
 Changing spending limits preserves the existing spent counter and revocation state. Resetting spending and reinstating the agent are separate payer actions.
 
 ## Inside the app
 
-| Page | Experience |
-| --- | --- |
+| Page          | Experience                                                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | **Dashboard** | View vault funds, remaining allowance, daily spending, and agent permission. Pause the vault or manage the agent's access. |
-| **Rules** | Set spending limits, approve merchants, and deposit or withdraw tUSD8. |
-| **Invoices** | Create merchant invoices, browse open and blocked requests, and close unpaid invoices. |
-| **Agent** | Authorize a run, inspect pay/skip/flag explanations, and see the latest run's outcomes and scheduler status. |
-| **Receipts** | Browse on-chain records of confirmed payments and closed invoices. |
+| **Rules**     | Set spending limits, approve merchants, and deposit or withdraw tUSD8.                                                     |
+| **Invoices**  | Create merchant invoices, browse open and blocked requests, and close unpaid invoices.                                     |
+| **Agent**     | Authorize a run, inspect pay/skip/flag explanations, and see the latest run's outcomes and scheduler status.               |
+| **Receipts**  | Browse on-chain records of confirmed payments and closed invoices.                                                         |
 
 The payer can trigger a run with a wallet signature. Scheduled runs use the same review and payment checks, and their latest decisions also appear on the Agent page.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    Payer[Payer] -->|Fund and set rules| Vault[Smart contract vault]
-    Merchant[Merchant] -->|Invoice| Agent[Agent]
-    Agent -->|Request payment| Vault
-    Vault -->|tUSD8| Merchant
-```
+![Stipend architecture: wallets connect through the app to agent review and the smart contract vault, with separate review and payment outcomes.](public/architecture.svg)
 
-The blockchain is the source of truth for funds, policies, invoices, and settlement. Shared coordination keeps agent runs from overlapping and protects signed run requests from replay. Bounded batches keep work manageable as invoice history grows.
+The app connects payer and merchant wallets to the contract. Manual and scheduled runs enter the same authenticated agent backend, which reads on-chain context, reviews a bounded batch, and validates the entire plan before submitting any payments. A failed review or invalid plan stops all payment submissions for that batch; skipped and flagged invoices remain unpaid.
 
-The agent uses public invoice and chain data. Its signing key and service credentials stay on the server. Recent payment history is a limited sample; current allowance and spending totals come directly from contract accounting.
+The contract holds the funds and independently enforces every spending rule at settlement. Redis coordinates runs, protects signed requests from replay, tracks scan progress, and stores the latest decisions for the app. The agent uses public invoice and chain data; its signing key and service credentials stay on the server. Recent payment history is a limited sample, while current allowance and spending totals come directly from contract accounting.
 
 ## Built with
 
-| Layer | Technology |
-| --- | --- |
-| Smart contract | Solidity, OpenZeppelin |
-| Contract tooling | Hardhat, Hardhat Ignition, viem |
-| Application | Next.js, React, TypeScript |
-| Wallet connection | RainbowKit, wagmi |
-| Agent | Server-side language model review with strict response and budget validation |
-| Coordination | Redis |
-| Scheduler | Python |
-| Network | Aevum Testnet, chain ID 44005 |
-| Payment token | tUSD8, six decimal places |
+| Layer             | Technology                                                                   |
+| ----------------- | ---------------------------------------------------------------------------- |
+| Smart contract    | Solidity, OpenZeppelin                                                       |
+| Contract tooling  | Hardhat, Hardhat Ignition, viem                                              |
+| Application       | Next.js, React, TypeScript                                                   |
+| Wallet connection | RainbowKit, wagmi                                                            |
+| Agent             | Server-side language model review with strict response and budget validation |
+| Coordination      | Redis                                                                        |
+| Scheduler         | Python                                                                       |
+| Network           | Aevum Testnet, chain ID 44005                                                |
+| Payment token     | tUSD8, six decimal places                                                    |
 
 ## Testnet deployment
 
-| Item | Reference |
-| --- | --- |
+| Item             | Reference                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Stipend contract | [`0x2C6B1E294FE5E5729360aAC73e817800BEB675cf`](https://explorer-test.qday.info/address/0x2C6B1E294FE5E5729360aAC73e817800BEB675cf) |
-| tUSD8 token | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
-| Explorer | [Aevum Testnet Explorer](https://explorer-test.qday.info) |
+| tUSD8 token      | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
+| Explorer         | [Aevum Testnet Explorer](https://explorer-test.qday.info)                                                                          |
 
 ## Current scope
 

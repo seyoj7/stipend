@@ -4,23 +4,63 @@ import { STIPEND_ADDRESS } from "./config";
 import { publicClient, stipendAbi } from "./chain";
 import type { OpenInvoice } from "./invoices";
 
-const paidEvent = parseAbiItem("event InvoicePaid(uint256 indexed invoiceId,address indexed agent,address indexed merchant,uint256 amount)");
+const paidEvent = parseAbiItem(
+  "event InvoicePaid(uint256 indexed invoiceId,address indexed agent,address indexed merchant,uint256 amount)",
+);
 
-export async function getPaymentContext(agent: Address, invoices: OpenInvoice[]) {
+export async function getPaymentContext(
+  agent: Address,
+  invoices: OpenInvoice[],
+) {
   const block = await publicClient.getBlock();
-  if (block.number === null) throw new Error("Confirmed chain state is unavailable.");
+  if (block.number === null)
+    throw new Error("Confirmed chain state is unavailable.");
   const blockNumber = block.number;
   const fromBlock = blockNumber > 999n ? blockNumber - 999n : 0n;
-  const [policy, vaultBalance, spentToday, payments, merchants] = await Promise.all([
-    publicClient.readContract({ address: STIPEND_ADDRESS, abi: stipendAbi, functionName: "policies", args: [agent], blockNumber }),
-    publicClient.readContract({ address: STIPEND_ADDRESS, abi: stipendAbi, functionName: "vaultBalance", blockNumber }),
-    publicClient.readContract({ address: STIPEND_ADDRESS, abi: stipendAbi, functionName: "dailySpent", args: [agent, block.timestamp / 86_400n], blockNumber }),
-    publicClient.getLogs({ address: STIPEND_ADDRESS, event: paidEvent, args: { agent }, fromBlock, toBlock: blockNumber, strict: true }),
-    Promise.all(invoices.map((invoice) => publicClient.readContract({
-      address: STIPEND_ADDRESS, abi: stipendAbi, functionName: "allowedMerchant", args: [agent, invoice.merchant], blockNumber,
-    }))),
-  ]);
-  const remaining = (limit: bigint, spent: bigint) => (spent < limit ? limit - spent : 0n).toString();
+  const [policy, vaultBalance, spentToday, payments, merchants] =
+    await Promise.all([
+      publicClient.readContract({
+        address: STIPEND_ADDRESS,
+        abi: stipendAbi,
+        functionName: "policies",
+        args: [agent],
+        blockNumber,
+      }),
+      publicClient.readContract({
+        address: STIPEND_ADDRESS,
+        abi: stipendAbi,
+        functionName: "vaultBalance",
+        blockNumber,
+      }),
+      publicClient.readContract({
+        address: STIPEND_ADDRESS,
+        abi: stipendAbi,
+        functionName: "dailySpent",
+        args: [agent, block.timestamp / 86_400n],
+        blockNumber,
+      }),
+      publicClient.getLogs({
+        address: STIPEND_ADDRESS,
+        event: paidEvent,
+        args: { agent },
+        fromBlock,
+        toBlock: blockNumber,
+        strict: true,
+      }),
+      Promise.all(
+        invoices.map((invoice) =>
+          publicClient.readContract({
+            address: STIPEND_ADDRESS,
+            abi: stipendAbi,
+            functionName: "allowedMerchant",
+            args: [agent, invoice.merchant],
+            blockNumber,
+          }),
+        ),
+      ),
+    ]);
+  const remaining = (limit: bigint, spent: bigint) =>
+    (spent < limit ? limit - spent : 0n).toString();
   return {
     chainId: 44005,
     contract: STIPEND_ADDRESS,
@@ -46,12 +86,15 @@ export async function getPaymentContext(agent: Address, invoices: OpenInvoice[])
       toBlock: blockNumber.toString(),
       // Explicitly partial: totals above come from contract accounting.
       sampled: payments.length > 20,
-      recentPayments: payments.slice(-20).reverse().map((payment) => ({
-        invoiceId: payment.args.invoiceId.toString(),
-        merchant: payment.args.merchant,
-        amountAtomic: payment.args.amount.toString(),
-        blockNumber: payment.blockNumber.toString(),
-      })),
+      recentPayments: payments
+        .slice(-20)
+        .reverse()
+        .map((payment) => ({
+          invoiceId: payment.args.invoiceId.toString(),
+          merchant: payment.args.merchant,
+          amountAtomic: payment.args.amount.toString(),
+          blockNumber: payment.blockNumber.toString(),
+        })),
     },
     invoices: invoices.map((invoice, index) => ({
       invoiceId: invoice.id.toString(),

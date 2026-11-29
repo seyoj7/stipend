@@ -8,7 +8,11 @@ import {
 import { getAgentWalletClient, publicClient, stipendAbi } from "./chain";
 import { getRunInvoiceBatch } from "./invoices";
 import { getPaymentContext } from "./payment-context";
-import { isLlmConfigured, reviewInvoices, type InvoiceRecommendation } from "./llm";
+import {
+  isLlmConfigured,
+  reviewInvoices,
+  type InvoiceRecommendation,
+} from "./llm";
 import type { AgentDecision } from "@/app/lib/agent-types";
 
 type Decision = AgentDecision;
@@ -88,7 +92,13 @@ export async function runAgent(
   let uncertainSubmission = false;
   try {
     if (!isLlmConfigured()) {
-      return { status: 503, body: { error: "Configure the agent before running payment reviews. No payments submitted." } };
+      return {
+        status: 503,
+        body: {
+          error:
+            "Configure the agent before running payment reviews. No payments submitted.",
+        },
+      };
     }
     const [latestNonce, pendingNonce, paused] = await Promise.all([
       publicClient.getTransactionCount({
@@ -134,12 +144,24 @@ export async function runAgent(
         // Review the complete batch before the first submission. Any failure
         // prevents every payment in this run; there is no rules-only fallback.
         const failures: Decision[] = invoices.map((invoice) => ({
-          invoiceId: invoice.id.toString(), merchant: invoice.merchant, amount: invoice.amount.toString(),
-          decision: "error", reason: "llm_review_failed",
-          explanation: "Agent review was unavailable or invalid. No payments were submitted in this run.",
+          invoiceId: invoice.id.toString(),
+          merchant: invoice.merchant,
+          amount: invoice.amount.toString(),
+          decision: "error",
+          reason: "llm_review_failed",
+          explanation:
+            "Agent review was unavailable or invalid. No payments were submitted in this run.",
         }));
         failures.forEach(logDecision);
-        return { status: 200, body: { agent: account.address, processed: failures.length, decisions: failures, deferred: batch.deferred } };
+        return {
+          status: 200,
+          body: {
+            agent: account.address,
+            processed: failures.length,
+            decisions: failures,
+            deferred: batch.deferred,
+          },
+        };
       }
     }
 
@@ -149,12 +171,17 @@ export async function runAgent(
         Date.now() >= deadline - 20_000
       )
         break;
-      const recommendation = recommendations.find((item) => item.invoiceId === invoice.id.toString())!;
+      const recommendation = recommendations.find(
+        (item) => item.invoiceId === invoice.id.toString(),
+      )!;
       if (recommendation.decision !== "pay") {
         const result: Decision = {
-          invoiceId: invoice.id.toString(), merchant: invoice.merchant, amount: invoice.amount.toString(),
+          invoiceId: invoice.id.toString(),
+          merchant: invoice.merchant,
+          amount: invoice.amount.toString(),
           decision: recommendation.decision === "skip" ? "skipped" : "flagged",
-          llmDecision: recommendation.decision, explanation: recommendation.explanation,
+          llmDecision: recommendation.decision,
+          explanation: recommendation.explanation,
         };
         logDecision(result);
         decisions.push(result);
