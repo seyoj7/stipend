@@ -1,6 +1,16 @@
 .invoice-alert {
   margin: -7px 0 17px;
 }
+.invoices-page .page-heading .eyebrow {
+  font-size: 11px;
+}
+.invoices-page .page-subtitle {
+  font-size: 14px;
+}
+.invoices-page .pill,
+.invoices-page .tiny {
+  font-size: 11px;
+}
 .invoice-pagination {
   display: flex;
   align-items: center;
@@ -26,6 +36,7 @@
 }
 .invoice-card-top p {
   margin: 0;
+  font-size: 12px;
 }
 .invoice-illustration {
   display: grid;
@@ -47,27 +58,30 @@
   background: #fbfcfb;
 }
 .invoice-agent-target span {
-  color: #92a097;
+  color: #65776b;
   font:
-    8px "DM Mono",
+    11px "DM Mono",
     monospace;
   letter-spacing: 0.7px;
 }
 .invoice-agent-target code {
   overflow: hidden;
   color: #53665b;
-  font-size: 9px;
+  font-size: 11px;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .invoice-amount-field {
   margin-top: 17px;
+  font-size: 12px;
 }
 .invoice-amount-field .field {
   margin-top: 2px;
+  font-size: 13px;
 }
 .invoice-amount-field small {
-  color: #9aa69f;
-  font-size: 9px;
+  color: #65776b;
+  font-size: 11px;
 }
 .invoice-merchant-note {
   display: flex;
@@ -76,20 +90,20 @@
   padding: 10px;
   border-radius: 9px;
   background: #f5f8f5;
-  color: #85938b;
+  color: #62756a;
 }
 .invoice-merchant-note > span {
   color: var(--green);
 }
 .invoice-merchant-note p {
   margin: 0;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.7;
 }
 .invoice-merchant-note b {
   color: #596a60;
   font:
-    9px "DM Mono",
+    11px "DM Mono",
     monospace;
   overflow-wrap: anywhere;
 }
@@ -99,8 +113,8 @@
 }
 .invoice-help {
   margin-top: 9px;
-  color: #93a097;
-  font-size: 9px;
+  color: #65776b;
+  font-size: 11px;
 }
 .invoice-help.warn {
   color: var(--gold);
@@ -111,6 +125,7 @@
 }
 .invoice-side-info .eyebrow {
   margin: 0 0 10px;
+  font-size: 11px;
 }
 .invoice-side-info h2 {
   margin: 0 0 8px;
@@ -119,8 +134,8 @@
 }
 .invoice-side-info > p {
   margin: 0 0 17px;
-  color: #7d8c82;
-  font-size: 10px;
+  color: #62756a;
+  font-size: 12px;
   line-height: 1.7;
 }
 .invoice-guard {
@@ -133,7 +148,7 @@
 .invoice-guard > span {
   color: #8aac95;
   font:
-    9px "DM Mono",
+    11px "DM Mono",
     monospace;
 }
 .invoice-guard div {
@@ -142,11 +157,11 @@
 }
 .invoice-guard b {
   color: #43584a;
-  font-size: 10px;
+  font-size: 12px;
 }
 .invoice-guard small {
-  color: #8b998f;
-  font-size: 9px;
+  color: #65776b;
+  font-size: 11px;
 }
 .invoice-guard i {
   display: grid;
@@ -177,37 +192,26 @@
 }
 .invoice-list-heading p {
   margin: 0;
-  color: #8a9890;
-  font-size: 10px;
+  color: #62756a;
+  font-size: 12px;
 }
 .invoice-filters {
   display: flex;
   align-items: center;
   gap: 5px;
 }
-.invoice-filters button,
-.invoice-filters .selected {
+.invoice-filters button {
   height: 29px;
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: #829087;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
-}
-.invoice-filters .selected {
-  display: inline-flex;
-  align-items: center;
-  border-color: #d6e9dd;
-  background: #e9f5ed;
-  color: #337553;
-}
-.invoice-filters button {
   cursor: pointer;
 }
 .invoice-filters button.refresh-button {
-  margin-left: 4px;
   border-color: var(--line);
   background: #fff;
   color: #63746a;
@@ -215,33 +219,42 @@
 .invoice-table-card {
   padding: 5px 10px;
 }
+.invoice-table-card .data-table th {
+  font-size: 11px;
+}
+.invoice-table-card .data-table td {
+  font-size: 12px;
+}
+.invoice-table-card .empty-state {
+  font-size: 13px;
+}
 .invoice-id {
   color: #52675a;
   font:
-    10px "DM Mono",
+    12px "DM Mono",
     monospace;
 }
-.data-table td small {
+.invoice-table-card .data-table td small {
   display: block;
   margin-top: 4px;
-  color: #a0aaa4;
-  font-size: 8px;
+  color: #65776b;
+  font-size: 10px;
 }
 .invoice-merchant-cell {
   display: inline-block;
   max-width: 155px;
   overflow: hidden;
-  color: #66766d;
+  color: #52675a;
   font:
-    9px "DM Mono",
+    11px "DM Mono",
     monospace;
   text-overflow: ellipsis;
   vertical-align: middle;
 }
 .invoice-recipient {
-  color: #718078;
+  color: #52675a;
   font:
-    9px "DM Mono",
+    11px "DM Mono",
     monospace;
 }
 @media (max-width: 850px) {

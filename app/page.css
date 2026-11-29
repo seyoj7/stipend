@@ -122,8 +122,8 @@ body {
   justify-content: center;
   gap: 9px;
   margin-top: 33px;
-  color: #7b8982;
-  font-size: 9px;
+  color: #68796f;
+  font-size: 11px;
   font-weight: 600;
 }
 .hero-proof i {
@@ -136,12 +136,12 @@ body {
 .proof-check {
   display: grid;
   place-items: center;
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: #e3f3eb;
   color: var(--green);
-  font-size: 8px;
+  font-size: 10px;
 }
 .hero-art {
   position: relative;
@@ -583,7 +583,9 @@ body {
   padding-bottom: 15px;
   border-bottom: 1px solid var(--line);
   color: #77877e;
-  font: 9px "DM Mono", monospace;
+  font:
+    9px "DM Mono",
+    monospace;
   letter-spacing: 0.5px;
 }
 .decision-paid .decision-topline b {
@@ -613,7 +615,9 @@ body {
   padding-top: 13px;
   border-top: 1px dashed #bac8bf;
   color: #43564b;
-  font: 10px "DM Mono", monospace;
+  font:
+    10px "DM Mono",
+    monospace;
 }
 .decision-event span {
   color: #8b9991;
@@ -663,7 +667,7 @@ body {
     gap: 6px;
     flex-wrap: wrap;
     justify-content: center;
-    font-size: 8px;
+    font-size: 10px;
   }
   .hero-art {
     min-height: 350px;

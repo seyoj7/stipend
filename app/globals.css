@@ -297,17 +297,17 @@ p {
   width: min(1440px, 100%);
   margin: 0 auto;
   padding: 19px clamp(20px, 3.5vw, 56px);
-  color: #94a19a;
+  color: #52665b;
   font:
-    9px "DM Mono",
+    500 10px "DM Mono",
     monospace;
   letter-spacing: 1px;
 }
 .app-footer a {
-  color: #65766d;
+  color: #435b4b;
   text-decoration: none;
   font:
-    11px "Manrope",
+    600 11px "Manrope",
     sans-serif;
   letter-spacing: 0;
 }
@@ -808,7 +808,7 @@ p {
   }
   .app-footer-inner {
     padding: 16px;
-    font-size: 8px;
+    font-size: 9px;
   }
   .mobile-nav {
     position: fixed;

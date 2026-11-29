@@ -373,7 +373,7 @@ export default function RulesPage() {
               {tx.status === "pending" ? "Saving…" : "Save spending rules"}
               <span>→</span>
             </button>
-            <p className="muted tiny">
+            <p className="muted tiny rules-save-note">
               Saving updates the limits only. It does not reset spending or
               re-enable a revoked agent.
             </p>

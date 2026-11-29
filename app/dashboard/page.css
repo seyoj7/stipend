@@ -1,11 +1,25 @@
+.dashboard-page .page-heading .eyebrow,
+.dashboard-page .pill {
+  font-size: 11px;
+}
+.dashboard-page .page-subtitle {
+  font-size: 14px;
+}
+.dashboard-page .tiny,
+.dashboard-page .stat-note {
+  font-size: 12px;
+}
+.dashboard-page .stat-label {
+  font-size: 12px;
+}
 .dashboard-page .dash-network {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding-bottom: 4px;
-  color: #708078;
+  color: #52675a;
   font:
-    9px "DM Mono",
+    11px "DM Mono",
     monospace;
   letter-spacing: 0.7px;
 }
@@ -82,8 +96,8 @@
 }
 .progress-donut small {
   margin-top: 2px;
-  color: #91a097;
-  font-size: 9px;
+  color: #65776b;
+  font-size: 11px;
 }
 .allowance-stats {
   flex: 1;
@@ -97,15 +111,15 @@
   letter-spacing: -0.7px;
 }
 .spent-figure small {
-  color: #98a49d;
-  font-size: 11px;
+  color: #65776b;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0;
 }
 .progress-track {
-  height: 6px;
+  height: 9px;
   border-radius: 9px;
-  background: #edf2ee;
+  background: #c7d8cc;
 }
 .progress-track span {
   display: block;
@@ -128,18 +142,18 @@
   gap: 5px;
 }
 .allowance-footer span {
-  color: #8c9a92;
-  font-size: 9px;
+  color: #62756a;
+  font-size: 11px;
 }
 .allowance-footer b {
   color: #42544a;
-  font-size: 11px;
+  font-size: 12px;
 }
 .allowance-footer small,
 .stat-value small,
 .limit-row small {
-  color: #98a49d;
-  font-size: 9px;
+  color: #65776b;
+  font-size: 10px;
   font-weight: 600;
 }
 .dash-stat-stack {
@@ -154,7 +168,7 @@
 .stat-card .stat-label {
   margin-top: 1px;
   font:
-    9px "DM Mono",
+    11px "DM Mono",
     monospace;
   letter-spacing: 0.7px;
 }
@@ -185,7 +199,7 @@
   display: inline-block;
   margin-top: 11px;
   color: var(--green);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   text-decoration: none;
 }
@@ -210,15 +224,16 @@
   background: #fbfcfb;
   color: #31473a;
   font:
-    11px "DM Mono",
+    12px "DM Mono",
     monospace;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .address-caption {
   margin: 7px 2px 0;
-  color: #9aa69f;
+  color: #65776b;
   font:
-    8px "DM Mono",
+    11px "DM Mono",
     monospace;
   letter-spacing: 0.8px;
 }
@@ -249,12 +264,12 @@
   gap: 10px;
   padding: 12px 0;
   border-bottom: 1px solid #edf1ee;
-  color: #738179;
-  font-size: 10px;
+  color: #62756a;
+  font-size: 12px;
 }
 .limit-row b {
   color: #3d5146;
-  font-size: 10px;
+  font-size: 12px;
 }
 .green-arrow {
   color: var(--green);
@@ -269,8 +284,8 @@
   align-items: center;
   gap: 9px;
   margin-top: 17px;
-  color: #8b9991;
-  font-size: 10px;
+  color: #62756a;
+  font-size: 11px;
 }
 .dash-footnote span {
   color: var(--green);
@@ -310,7 +325,7 @@
     gap: 6px;
   }
   .allowance-footer b {
-    font-size: 10px;
+    font-size: 11px;
   }
   .dash-stat-stack {
     gap: 9px;
@@ -322,7 +337,7 @@
     font-size: 18px;
   }
   .stat-card .stat-value small {
-    font-size: 8px;
+    font-size: 10px;
   }
   .dash-bottom-grid {
     gap: 10px;

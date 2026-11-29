@@ -6,7 +6,8 @@
   align-items: center;
   margin: -4px 0 10px;
   color: #829188;
-  font-size: 9px;
+  font-size: 11px;
+  font-weight: 400;
 }
 .receipt-summary {
   display: flex;
@@ -39,19 +40,21 @@
   gap: 3px;
 }
 .receipt-summary small {
-  color: #96a39b;
+  color: #64776b;
   font:
-    8px "DM Mono",
+    400 11px "DM Mono",
     monospace;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.4px;
 }
 .receipt-summary b {
   color: #34483b;
   font-size: 16px;
+  font-weight: 400;
 }
 .receipt-range {
-  color: #8d9b92;
-  font-size: 9px;
+  color: #64776b;
+  font-size: 11px;
+  font-weight: 400;
 }
 .receipt-card {
   padding: 8px 12px;
@@ -59,24 +62,34 @@
 .receipt-card .data-table {
   min-width: 650px;
 }
+.receipt-card .data-table th {
+  color: #61746a;
+  font-size: 12px;
+  font-weight: 400;
+}
 .receipt-card .data-table td {
   padding-top: 15px;
   padding-bottom: 15px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.receipt-card .data-table td b {
+  font-weight: 400;
 }
 .receipt-card .data-table td:first-child {
-  color: #78867e;
-  font-size: 9px;
+  color: #53685b;
+  font-size: 12px;
 }
 .receipt-invoice {
-  color: #607268;
+  color: #41594a;
   font:
-    9px "DM Mono",
+    400 12px "DM Mono",
     monospace;
 }
 .receipt-merchant {
-  color: #5b6d62;
+  color: #41594a;
   font:
-    9px "DM Mono",
+    400 12px "DM Mono",
     monospace;
 }
 .receipt-tx {
@@ -87,13 +100,19 @@
   text-decoration: none;
 }
 .receipt-tx code {
-  font-size: 9px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.receipt-card .pill {
+  font-size: 11px;
+  font-weight: 400;
 }
 .receipt-card td small {
   display: block;
   margin-top: 3px;
-  color: #9aa79f;
-  font-size: 8px;
+  color: #65776b;
+  font-size: 10px;
+  font-weight: 400;
 }
 .receipt-empty {
   display: grid;
@@ -114,12 +133,12 @@
 }
 .receipt-empty b {
   color: #506157;
-  font-size: 11px;
+  font-size: 13px;
 }
 .receipt-empty p {
   margin: 6px 0 0;
-  color: #94a198;
-  font-size: 9px;
+  color: #64776b;
+  font-size: 11px;
 }
 .receipt-loader {
   display: inline-block;
@@ -142,8 +161,9 @@
   align-items: center;
   gap: 8px;
   margin-top: 15px;
-  color: #89978f;
-  font-size: 9px;
+  color: #64776b;
+  font-size: 11px;
+  font-weight: 400;
 }
 .receipt-footnote span {
   color: var(--green);

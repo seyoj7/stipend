@@ -230,7 +230,6 @@ export default function InvoicesPage() {
             <p>Invoices waiting for the agent to review.</p>
           </div>
           <div className="invoice-filters">
-            <span className="selected">Open</span>
             <button
               className="refresh-button"
               onClick={() => void refresh()}
@@ -334,7 +333,15 @@ export default function InvoicesPage() {
               becomes eligible. Closed invoices appear in Receipts.
             </p>
           </div>
-          <span className="muted tiny">{blockedInvoices.length} shown</span>
+          <div className="invoice-filters">
+            <button
+              className="refresh-button"
+              onClick={() => void blockedList.refresh()}
+              disabled={blockedLoading}
+            >
+              ↻ Refresh
+            </button>
+          </div>
         </div>
         <div className="card invoice-table-card">
           {blockedError ? (
@@ -414,13 +421,9 @@ export default function InvoicesPage() {
           )}
         </div>
         <div className="invoice-pagination">
-          <button
-            className="button button-small"
-            disabled={blockedLoading}
-            onClick={() => void blockedList.refresh()}
-          >
-            Refresh blocked invoices
-          </button>
+          <span className="muted tiny">
+            {blockedInvoices.length} blocked invoices shown
+          </span>
           {blockedList.nextOffset !== null && (
             <button
               className="button button-small"

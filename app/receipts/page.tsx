@@ -295,7 +295,7 @@ export default function ReceiptsPage() {
                     </td>
                     <td>
                       <StatusPill
-                        tone={receipt.status === "Paid" ? "good" : "neutral"}
+                        tone={receipt.status === "Paid" ? "good" : "error"}
                       >
                         {receipt.status}
                       </StatusPill>

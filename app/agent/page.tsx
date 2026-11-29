@@ -83,7 +83,8 @@ export default function AgentPage() {
     payer.data &&
     address.toLowerCase() === payer.data.toLowerCase() &&
     chainId === aevum.id &&
-    agent && health?.llmConfigured,
+    agent &&
+    health?.llmConfigured,
   );
 
   const loadHealth = useCallback(async () => {
@@ -157,11 +158,17 @@ export default function AgentPage() {
             }
           : current,
       );
-      const skipped = (result.decisions as Decision[]).filter((item) => item.decision === "skipped").length;
-      const flagged = (result.decisions as Decision[]).filter((item) => item.decision === "flagged").length;
-      setMessage(errorRunCount
-        ? `Review finished with ${errorRunCount} error(s); ${paidCount} invoice(s) paid. See the decisions below.`
-        : `Review complete: ${paidCount} paid, ${skipped} skipped, ${flagged} flagged.${result.deferred ? " More invoices remain for the next run." : ""}`);
+      const skipped = (result.decisions as Decision[]).filter(
+        (item) => item.decision === "skipped",
+      ).length;
+      const flagged = (result.decisions as Decision[]).filter(
+        (item) => item.decision === "flagged",
+      ).length;
+      setMessage(
+        errorRunCount
+          ? `Review finished with ${errorRunCount} error(s); ${paidCount} invoice(s) paid. See the decisions below.`
+          : `Review complete: ${paidCount} paid, ${skipped} skipped, ${flagged} flagged.${result.deferred ? " More invoices remain for the next run." : ""}`,
+      );
       await loadHealth();
     } catch (error) {
       setRunState("error");
@@ -202,7 +209,12 @@ export default function AgentPage() {
       {(agentError || loadError) && (
         <div className="danger-box agent-alert">{agentError ?? loadError}</div>
       )}
-      {health && !health.llmConfigured && <div className="warning-box agent-alert">Agent is not configured. Configure the agent on the server to enable payment reviews. Payments are disabled.</div>}
+      {health && !health.llmConfigured && (
+        <div className="warning-box agent-alert">
+          Agent is not configured. Configure the agent on the server to enable
+          payment reviews. Payments are disabled.
+        </div>
+      )}
       <section className="card agent-command-card">
         <div className="agent-command-main">
           <div className="agent-glyph">✳</div>
@@ -217,14 +229,14 @@ export default function AgentPage() {
             </div>
             <h2>Agent</h2>
             <p>
-              The agent reviews amounts, allowance, and spending history before paying merchants
-              from the vault.
+              The agent reviews amounts, allowance, and spending history before
+              paying merchants from the vault.
             </p>
           </div>
         </div>
         <div className="agent-command-side">
           <span className="agent-wallet-label">AGENT WALLET</span>
-          <code>{agent ?? "Loading agent…"}</code>
+          <code title={agent ?? undefined}>{agent ?? "Loading agent…"}</code>
           <button
             className="button button-primary run-button"
             disabled={!canRun || signing || runState === "pending"}
@@ -303,8 +315,14 @@ export default function AgentPage() {
         </article>
       </section>
       <div className="agent-review-summary">
-        <span>{decisions.filter((item) => item.decision === "skipped").length} skipped</span>
-        <span>{decisions.filter((item) => item.decision === "flagged").length} flagged for review</span>
+        <span>
+          {decisions.filter((item) => item.decision === "skipped").length}{" "}
+          skipped
+        </span>
+        <span>
+          {decisions.filter((item) => item.decision === "flagged").length}{" "}
+          flagged for review
+        </span>
         <span>Skipped and flagged invoices remain unpaid.</span>
       </div>
       <section className="card agent-health-card" aria-live="polite">
@@ -339,7 +357,10 @@ export default function AgentPage() {
         <div className="agent-log-heading">
           <div>
             <h2>Decision log</h2>
-            <p>Agent recommends pay, skip, or flag. Confirmed contract outcomes are shown separately.</p>
+            <p>
+              Agent recommends pay, skip, or flag. Confirmed contract outcomes
+              are shown separately.
+            </p>
           </div>
           <StatusPill tone="neutral">{decisions.length} decisions</StatusPill>
         </div>
@@ -360,11 +381,31 @@ export default function AgentPage() {
                 </span>
                 <div className="decision-details">
                   <b>
-                    {({ paid: "Paid", blocked: "Blocked by contract", rejected: "Rejected", skipped: "Skipped", flagged: "Flagged for review", error: "Payment error" })[decision.decision]} · invoice #{decision.invoiceId}
+                    {
+                      {
+                        paid: "Paid",
+                        blocked: "Blocked by contract",
+                        rejected: "Rejected",
+                        skipped: "Skipped",
+                        flagged: "Flagged for review",
+                        error: "Payment error",
+                      }[decision.decision]
+                    }{" "}
+                    · invoice #{decision.invoiceId}
                   </b>
-                  {decision.llmDecision && <span className="decision-recommendation">Agent: {decision.llmDecision}</span>}
-                  <small>{decision.explanation ?? reasonLabel(decision.reason) ?? "Confirmed on-chain payment."}</small>
-                  {decision.reason && decision.explanation && <small>Outcome: {reasonLabel(decision.reason)}</small>}
+                  {decision.llmDecision && (
+                    <span className="decision-recommendation">
+                      Agent: {decision.llmDecision}
+                    </span>
+                  )}
+                  <small>
+                    {decision.explanation ??
+                      reasonLabel(decision.reason) ??
+                      "Confirmed on-chain payment."}
+                  </small>
+                  {decision.reason && decision.explanation && (
+                    <small>Outcome: {reasonLabel(decision.reason)}</small>
+                  )}
                 </div>
                 {decision.transactionHash && (
                   <a

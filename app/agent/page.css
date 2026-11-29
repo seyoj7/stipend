@@ -4,7 +4,7 @@
 .agent-command-card {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 270px;
+  grid-template-columns: minmax(0, 1fr) 275px;
   gap: 18px;
   padding: 22px;
   overflow: hidden;
@@ -12,7 +12,7 @@
 }
 .agent-command-main {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 14px;
 }
 .agent-glyph {
@@ -29,7 +29,7 @@
 }
 .agent-command-copy .eyebrow {
   margin: 0;
-  font-size: 8px;
+  font-size: 11px;
 }
 .agent-status-line {
   display: flex;
@@ -44,8 +44,8 @@
 .agent-command-copy p {
   max-width: 390px;
   margin: 0;
-  color: #7d8b83;
-  font-size: 10px;
+  color: #62756a;
+  font-size: 12px;
   line-height: 1.7;
 }
 .live-dot {
@@ -54,7 +54,7 @@
   gap: 5px;
   color: #23875c;
   font:
-    8px "DM Mono",
+    11px "DM Mono",
     monospace;
 }
 .live-dot i {
@@ -73,17 +73,19 @@
   background: rgba(255, 255, 255, 0.8);
 }
 .agent-wallet-label {
-  color: #9aa79f;
+  color: #65776b;
   font:
-    8px "DM Mono",
+    11px "DM Mono",
     monospace;
   letter-spacing: 0.7px;
 }
 .agent-command-side code {
   overflow: hidden;
   color: #53645a;
-  font-size: 9px;
+  font-size: 11px;
+  letter-spacing: -0.2px;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .run-button {
   width: 100%;
@@ -109,7 +111,7 @@
   border-radius: 8px;
   background: #fbf4e3;
   color: #896416;
-  font-size: 9px;
+  font-size: 11px;
 }
 .agent-run-status {
   grid-column: 1 / -1;
@@ -120,7 +122,7 @@
   border-radius: 9px;
   background: #fff8e9;
   color: #7d5d16;
-  font-size: 10px;
+  font-size: 12px;
 }
 .agent-run-status.success {
   background: #ecf7ef;
@@ -144,11 +146,11 @@
 }
 .agent-health-copy b {
   color: #43564b;
-  font-size: 10px;
+  font-size: 12px;
 }
 .agent-health-copy > span:last-child {
-  color: #849289;
-  font-size: 9px;
+  color: #62756a;
+  font-size: 11px;
 }
 .agent-health-warning {
   padding: 8px 10px;
@@ -156,7 +158,7 @@
   border-radius: 8px;
   background: #fff9ec;
   color: #785a13;
-  font-size: 9px;
+  font-size: 11px;
 }
 .agent-stats-row {
   display: grid;
@@ -195,9 +197,9 @@
   gap: 3px;
 }
 .agent-stat small {
-  color: #99a59e;
+  color: #65776b;
   font:
-    8px "DM Mono",
+    11px "DM Mono",
     monospace;
   letter-spacing: 0.5px;
 }
@@ -207,8 +209,8 @@
   line-height: 1.15;
 }
 .agent-stat div span {
-  color: #8a9890;
-  font-size: 8px;
+  color: #62756a;
+  font-size: 11px;
 }
 .agent-log-card {
   margin-top: 14px;
@@ -228,8 +230,8 @@
 }
 .agent-log-heading p {
   margin: 0;
-  color: #8d9a92;
-  font-size: 9px;
+  color: #62756a;
+  font-size: 11px;
 }
 .agent-empty {
   display: grid;
@@ -250,12 +252,12 @@
 }
 .agent-empty b {
   color: #52645a;
-  font-size: 11px;
+  font-size: 12px;
 }
 .agent-empty p {
   margin: 5px 0 0;
-  color: #99a59e;
-  font-size: 9px;
+  color: #65776b;
+  font-size: 11px;
 }
 .decision-list {
   display: grid;
@@ -302,18 +304,18 @@
 }
 .decision-details b {
   color: #43564b;
-  font-size: 10px;
+  font-size: 12px;
 }
 .decision-details small {
   overflow: hidden;
-  color: #8c9991;
-  font-size: 9px;
+  color: #62756a;
+  font-size: 11px;
   text-overflow: ellipsis;
 }
 .decision-row > a {
   color: var(--green);
-  font-size: 9px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 400;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -322,8 +324,8 @@
   align-items: center;
   gap: 8px;
   margin-top: 15px;
-  color: #8c9a91;
-  font-size: 9px;
+  color: #62756a;
+  font-size: 11px;
 }
 .agent-sign-note span {
   color: var(--green);
@@ -361,10 +363,10 @@
     font-size: 17px;
   }
   .agent-stat small {
-    font-size: 7px;
+    font-size: 10px;
   }
   .agent-stat div span {
-    font-size: 7px;
+    font-size: 10px;
   }
   .agent-log-card {
     padding: 14px;
@@ -376,7 +378,27 @@
     padding-top: 4px;
   }
 }
-.decision-mark.skipped { background: #eef1f4; color: #596777; }
-.decision-mark.flagged { background: #fff3d6; color: #8a6014; }
-.decision-recommendation { display: block; margin: 5px 0; color: #52675a; font-size: 10px; font-weight: 700; text-transform: capitalize; }
-.agent-review-summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; color: #718078; font-size: 11px; }
+.decision-mark.skipped {
+  background: #eef1f4;
+  color: #596777;
+}
+.decision-mark.flagged {
+  background: #fff3d6;
+  color: #8a6014;
+}
+.decision-recommendation {
+  display: block;
+  margin: 5px 0;
+  color: #52675a;
+  font-size: 12px;
+  font-weight: 400;
+  text-transform: capitalize;
+}
+.agent-review-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+  color: #52675a;
+  font-size: 12px;
+}
