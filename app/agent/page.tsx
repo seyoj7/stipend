@@ -54,6 +54,16 @@ function reasonLabel(reason?: string) {
   return reason.replaceAll("_", " ");
 }
 
+function displayExplanation(decision: Decision) {
+  if (decision.explanation && /\d/.test(decision.explanation))
+    return "Agent reviewed this invoice against the available funds and spending policy.";
+  return (
+    decision.explanation ??
+    reasonLabel(decision.reason) ??
+    "Confirmed on-chain payment."
+  );
+}
+
 export default function AgentPage() {
   const { address, chainId, isConnected } = useAccount();
   const { agent, error: agentError } = useAgentAddress();
@@ -399,9 +409,7 @@ export default function AgentPage() {
                     </span>
                   )}
                   <small>
-                    {decision.explanation ??
-                      reasonLabel(decision.reason) ??
-                      "Confirmed on-chain payment."}
+                    {displayExplanation(decision)}
                   </small>
                   {decision.reason && decision.explanation && (
                     <small>Outcome: {reasonLabel(decision.reason)}</small>
