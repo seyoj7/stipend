@@ -188,10 +188,10 @@ export default function AgentPage() {
         errorRunCount
           ? `Run finished with ${errorRunCount} error(s); ${paidCount} invoice(s) paid. Check the decisions below.`
           : result.deferred
-          ? `Batch finished: ${paidCount} invoice(s) paid. More invoices remain for the next run.`
-          : paidCount
-          ? `Run complete · ${paidCount} invoice${paidCount === 1 ? "" : "s"} paid`
-          : "Run complete · no eligible invoices to pay",
+            ? `Batch finished: ${paidCount} invoice(s) paid. More invoices remain for the next run.`
+            : paidCount
+              ? `Run complete · ${paidCount} invoice${paidCount === 1 ? "" : "s"} paid`
+              : "Run complete · no eligible invoices to pay",
       );
       await loadInvoices();
     } catch (error) {

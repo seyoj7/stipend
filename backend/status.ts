@@ -8,7 +8,7 @@ export function getAgentStatus() {
 }
 
 export async function getAgentHealth() {
-  const lastRun = getLastAgentRun();
+  const lastRun = await getLastAgentRun();
   let agent: ReturnType<typeof getAgentAccount>;
   try {
     agent = getAgentAccount();
@@ -32,7 +32,8 @@ export async function getAgentHealth() {
       agentRevoked: null,
       openInvoices: null,
       lastRun,
-      message: "Agent key is missing or invalid. Set AGENT_PRIVATE_KEY in the server environment.",
+      message:
+        "Agent key is missing or invalid. Set AGENT_PRIVATE_KEY in the server environment.",
     };
   }
 

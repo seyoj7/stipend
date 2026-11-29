@@ -70,8 +70,8 @@ export default function Home() {
           <div className="eyebrow">WORKFLOW & LIFECYCLE</div>
           <h2>How it works</h2>
           <p>
-            Deposit once, set clear boundaries for your agent, and settle only when
-            invoices match your approved policies.
+            Deposit once, set clear boundaries for your agent, and settle only
+            when invoices match your approved policies.
           </p>
         </div>
         <div className="steps-container">
@@ -95,7 +95,10 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <section className="landing-decisions" aria-labelledby="decisions-heading">
+      <section
+        className="landing-decisions"
+        aria-labelledby="decisions-heading"
+      >
         <div className="decisions-heading">
           <div className="eyebrow">PAYMENT DECISIONS</div>
           <h2 id="decisions-heading">Every invoice gets a clear outcome.</h2>
@@ -107,16 +110,28 @@ export default function Home() {
         </div>
         <div className="decision-outcomes">
           <article className="decision-paid">
-            <div className="decision-topline"><span>01 / WITHIN POLICY</span><b>PAID</b></div>
+            <div className="decision-topline">
+              <span>01 / WITHIN POLICY</span>
+              <b>PAID</b>
+            </div>
             <h3>Invoice settled</h3>
             <p>Funds move from the vault directly to the approved merchant.</p>
-            <div className="decision-event">InvoicePaid <span>ON-CHAIN EVENT</span></div>
+            <div className="decision-event">
+              InvoicePaid <span>ON-CHAIN EVENT</span>
+            </div>
           </article>
           <article className="decision-blocked">
-            <div className="decision-topline"><span>02 / OUTSIDE POLICY</span><b>REJECTED</b></div>
+            <div className="decision-topline">
+              <span>02 / OUTSIDE POLICY</span>
+              <b>REJECTED</b>
+            </div>
             <h3>Funds stay put</h3>
-            <p>A failed check stops payment and records the rejection reason.</p>
-            <div className="decision-event">PaymentRejected <span>WITH REASON</span></div>
+            <p>
+              A failed check stops payment and records the rejection reason.
+            </p>
+            <div className="decision-event">
+              PaymentRejected <span>WITH REASON</span>
+            </div>
           </article>
         </div>
       </section>

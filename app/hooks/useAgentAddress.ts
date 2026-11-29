@@ -10,12 +10,26 @@ export function useAgentAddress() {
     let active = true;
     fetch("/api?action=status", { cache: "no-store" })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Could not load the agent wallet. Check server environment variables.");
+        if (!response.ok)
+          throw new Error(
+            "Could not load the agent wallet. Check server environment variables.",
+          );
         return response.json() as Promise<{ agent: Address }>;
       })
-      .then((data) => { if (active) setAgent(data.agent); })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load agent wallet"); });
-    return () => { active = false; };
+      .then((data) => {
+        if (active) setAgent(data.agent);
+      })
+      .catch((cause: unknown) => {
+        if (active)
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not load agent wallet",
+          );
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   return { agent, error };
 }

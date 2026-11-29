@@ -1,4 +1,5 @@
 import "server-only";
+import { command, STIPEND_ADDRESS } from "./config";
 
 export type AgentRunSummary = {
   at: string;
@@ -8,14 +9,18 @@ export type AgentRunSummary = {
   errors: number;
 };
 
-// Best-effort status for the current server process. Serverless cold starts may
-// not retain it, so callers must handle a missing lastRun value.
-let lastRun: AgentRunSummary | null = null;
+const key = `stipend:last-run:44005:${STIPEND_ADDRESS.toLowerCase()}`;
 
-export function getLastAgentRun() {
-  return lastRun;
+export async function getLastAgentRun(): Promise<AgentRunSummary | null> {
+  const value = await command(["GET", key]);
+  return value === null ? null : JSON.parse(value);
 }
 
-export function setLastAgentRun(summary: AgentRunSummary) {
-  lastRun = summary;
+export async function setLastAgentRun(summary: AgentRunSummary) {
+  try {
+    await command(["SET", key, JSON.stringify(summary)]);
+  } catch (error) {
+    // A monitoring failure must not turn confirmed payments into a failed request.
+    console.error("[stipend-agent] Could not persist run status", error);
+  }
 }

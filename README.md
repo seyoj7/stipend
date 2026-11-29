@@ -18,7 +18,7 @@ Stipend is a spending wallet for AI agents. You deposit tUSD8 into a vault and g
    - **Fail:** nothing moves and `PaymentRejected` is emitted with a reason code.
 5. **Stay in control.** The payer can revoke or reinstate the agent, reset its lifetime spent counter, pause the vault, withdraw accounted funds, or sweep tokens sent directly to the contract above its accounted balance.
 
-The blockchain is the source of truth for funds, policies, and invoices. Production agent runs use a shared Redis database only for run leases and short-lived signature replay protection.
+The blockchain is the source of truth for funds, policies, and invoices. Production agent runs use a shared Redis database for run leases, short-lived signature replay protection, invoice scan positions, and the latest run summary used by scheduler health.
 
 ## Roles and current limits
 
@@ -104,7 +104,7 @@ The [`Stipend`](contract/contracts/stipend.sol) contract is a single-payer vault
 The server-side agent ([`backend/agent.ts`](backend/agent.ts)) runs when triggered from the `/agent` page or via a bearer-token API call. It:
 
 1. **Authenticates** — either by verifying a payer-signed message (from the UI) or a bearer token (`AGENT_RUN_TOKEN`).
-2. **Reads open invoices** — loads unpaid invoices assigned to the agent and skips invoices already recorded as blocked.
+2. **Reads a bounded page of unpaid invoices** — scans at most 10 invoices per run and saves its position in Redis. Each run resumes from that position and wraps at the end, so blocked invoices cannot prevent newer requests from being reached. Previously blocked invoices are checked with a read-only contract simulation and retried when payment becomes possible, such as after funding or a daily reset. Continued rejections do not consume transaction gas.
 3. **Coordinates and bounds each run**: acquires a shared lease for the agent wallet, checks pending transactions and the pause state, and processes at most 10 invoices within a 90-second work budget. Remaining invoices wait for the next run.
 4. **Submits `payInvoice`** — uses the agent's private key for eligible invoices and for policy-blocked attempts so the contract can record the rejection.
 5. **Logs and returns confirmed outcomes**: contract events determine `paid` or `blocked`; failed submissions, reverted transactions, and missing outcomes are `error`. Partial batches include `deferred: true`. An uncertain submission retains the 360-second lease until expiry; later runs also check pending nonces.

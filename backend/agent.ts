@@ -6,7 +6,7 @@ import {
   STIPEND_ADDRESS,
 } from "./config";
 import { getAgentWalletClient, publicClient, stipendAbi } from "./chain";
-import { getOpenInvoices } from "./invoices";
+import { getRunInvoiceBatch } from "./invoices";
 
 type Decision = {
   invoiceId: string;
@@ -29,6 +29,7 @@ function logDecision(decision: Decision) {
 
 const RUN_SIGNATURE_WINDOW_SECONDS = 60;
 const RUN_BUDGET_MS = 90_000;
+const SCAN_BUDGET_MS = 20_000;
 const MAX_INVOICES_PER_RUN = 10;
 
 export async function runAgent(
@@ -40,7 +41,12 @@ export async function runAgent(
 
   let signedSignatureToRecord: string | undefined;
   let authorized = isAuthorizedAgentRun(authorization);
-  if (!authorized && signedRequest && Number.isInteger(signedRequest.timestamp) && /^0x[0-9a-fA-F]+$/.test(signedRequest.signature)) {
+  if (
+    !authorized &&
+    signedRequest &&
+    Number.isInteger(signedRequest.timestamp) &&
+    /^0x[0-9a-fA-F]+$/.test(signedRequest.signature)
+  ) {
     const timestamp = signedRequest.timestamp;
     if (Math.abs(nowSeconds - timestamp) <= RUN_SIGNATURE_WINDOW_SECONDS) {
       const payer = await publicClient.readContract({
@@ -55,8 +61,13 @@ export async function runAgent(
         `Timestamp: ${timestamp}`,
       ].join("\n");
       try {
-        authorized = await verifyMessage({ address: payer, message, signature: signedRequest.signature });
-        if (authorized) signedSignatureToRecord = signedRequest.signature.toLowerCase();
+        authorized = await verifyMessage({
+          address: payer,
+          message,
+          signature: signedRequest.signature,
+        });
+        if (authorized)
+          signedSignatureToRecord = signedRequest.signature.toLowerCase();
       } catch {
         authorized = false;
       }
@@ -69,7 +80,10 @@ export async function runAgent(
 
   const { account, client: walletClient } = getAgentWalletClient();
   // Scope the lease to the signing wallet, including across different vaults.
-  const lease = await acquireRunLease(`44005:${account.address}`, signedSignatureToRecord);
+  const lease = await acquireRunLease(
+    `44005:${account.address}`,
+    signedSignatureToRecord,
+  );
   if (lease.status === "replayed") {
     return { status: 401, body: { error: "Run request already used" } };
   }
@@ -79,19 +93,47 @@ export async function runAgent(
   let uncertainSubmission = false;
   try {
     const [latestNonce, pendingNonce, paused] = await Promise.all([
-      publicClient.getTransactionCount({ address: account.address, blockTag: "latest" }),
-      publicClient.getTransactionCount({ address: account.address, blockTag: "pending" }),
-      publicClient.readContract({ address: STIPEND_ADDRESS, abi: stipendAbi, functionName: "paused" }),
+      publicClient.getTransactionCount({
+        address: account.address,
+        blockTag: "latest",
+      }),
+      publicClient.getTransactionCount({
+        address: account.address,
+        blockTag: "pending",
+      }),
+      publicClient.readContract({
+        address: STIPEND_ADDRESS,
+        abi: stipendAbi,
+        functionName: "paused",
+      }),
     ]);
     if (pendingNonce > latestNonce) {
-      return { status: 503, body: { error: "Agent has a pending transaction; wait for confirmation before retrying." } };
+      return {
+        status: 503,
+        body: {
+          error:
+            "Agent has a pending transaction; wait for confirmation before retrying.",
+        },
+      };
     }
-    if (paused) return { status: 503, body: { error: "Vault is paused; no payments submitted." } };
-    const invoices = await getOpenInvoices(account.address, { limit: MAX_INVOICES_PER_RUN + 1, deadline: deadline - 20_000 });
+    if (paused)
+      return {
+        status: 503,
+        body: { error: "Vault is paused; no payments submitted." },
+      };
+    const batch = await getRunInvoiceBatch(account.address, {
+      limit: MAX_INVOICES_PER_RUN,
+      deadline: Math.min(deadline - 20_000, Date.now() + SCAN_BUDGET_MS),
+    });
+    const { invoices } = batch;
     const decisions: Decision[] = [];
 
     for (const invoice of invoices) {
-      if (decisions.length >= MAX_INVOICES_PER_RUN || Date.now() >= deadline - 20_000) break;
+      if (
+        decisions.length >= MAX_INVOICES_PER_RUN ||
+        Date.now() >= deadline - 20_000
+      )
+        break;
       let hash: `0x${string}` | undefined;
       try {
         // Retain the lease if submission or confirmation has an uncertain outcome.
@@ -107,20 +149,36 @@ export async function runAgent(
           timeout: Math.max(1, deadline - Date.now() - 10_000),
         });
         uncertainSubmission = false;
-        if (receipt.status !== "success") throw new Error("transaction_reverted");
+        if (receipt.status !== "success")
+          throw new Error("transaction_reverted");
         const events = parseEventLogs({
           abi: stipendAbi,
-          logs: receipt.logs.filter((log) => log.address.toLowerCase() === STIPEND_ADDRESS.toLowerCase()),
+          logs: receipt.logs.filter(
+            (log) =>
+              log.address.toLowerCase() === STIPEND_ADDRESS.toLowerCase(),
+          ),
           strict: false,
         });
-        const paid = events.some((event) => event.eventName === "InvoicePaid" && event.args.invoiceId === invoice.id);
-        const rejected = events.find((event) => event.eventName === "PaymentRejected" && event.args.invoiceId === invoice.id);
+        const paid = events.some(
+          (event) =>
+            event.eventName === "InvoicePaid" &&
+            event.args.invoiceId === invoice.id,
+        );
+        const rejected = events.find(
+          (event) =>
+            event.eventName === "PaymentRejected" &&
+            event.args.invoiceId === invoice.id,
+        );
         const result: Decision = {
           invoiceId: invoice.id.toString(),
           merchant: invoice.merchant,
           amount: invoice.amount.toString(),
           decision: paid ? "paid" : rejected ? "blocked" : "error",
-          reason: paid ? undefined : rejected && "reason" in rejected.args ? String(rejected.args.reason) : "missing_payment_outcome",
+          reason: paid
+            ? undefined
+            : rejected && "reason" in rejected.args
+              ? String(rejected.args.reason)
+              : "missing_payment_outcome",
           transactionHash: hash,
         };
         logDecision(result);
@@ -147,7 +205,7 @@ export async function runAgent(
         agent: account.address,
         processed: decisions.length,
         decisions,
-        deferred: decisions.length < invoices.length,
+        deferred: batch.deferred || decisions.length < invoices.length,
       },
     };
   } catch (error) {
@@ -158,8 +216,11 @@ export async function runAgent(
     };
   } finally {
     if (!uncertainSubmission) {
-      try { await lease.release(); }
-      catch (error) { console.error("[stipend-agent] Lease release failed", error); }
+      try {
+        await lease.release();
+      } catch (error) {
+        console.error("[stipend-agent] Lease release failed", error);
+      }
     }
   }
 }

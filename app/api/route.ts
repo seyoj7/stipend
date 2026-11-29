@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { runAgent } from "@/backend/agent";
-import { getAgentBlockedInvoices, getAgentOpenInvoices } from "@/backend/invoices";
+import {
+  getAgentBlockedInvoices,
+  getAgentOpenInvoices,
+} from "@/backend/invoices";
 import { setLastAgentRun } from "@/backend/run-status";
 import { getAgentHealth, getAgentStatus } from "@/backend/status";
 
@@ -9,26 +12,52 @@ export const maxDuration = 300;
 
 type RunDecision = { decision?: string };
 
-async function handleRun(request: Request, signedRequest?: { timestamp: number; signature: `0x${string}` }) {
+async function handleRun(
+  request: Request,
+  signedRequest?: { timestamp: number; signature: `0x${string}` },
+) {
   try {
-    const result = await runAgent(request.headers.get("authorization"), signedRequest);
+    const result = await runAgent(
+      request.headers.get("authorization"),
+      signedRequest,
+    );
     if (result.status === 200) {
-      const decisions = (result.body as { decisions?: RunDecision[] }).decisions ?? [];
-      setLastAgentRun({
+      const decisions =
+        (result.body as { decisions?: RunDecision[] }).decisions ?? [];
+      await setLastAgentRun({
         at: new Date().toISOString(),
-        result: decisions.some((item) => item.decision === "error") ? "failed" : "completed",
+        result: decisions.some((item) => item.decision === "error")
+          ? "failed"
+          : "completed",
         paid: decisions.filter((item) => item.decision === "paid").length,
-        blocked: decisions.filter((item) => item.decision === "blocked" || item.decision === "rejected").length,
+        blocked: decisions.filter(
+          (item) => item.decision === "blocked" || item.decision === "rejected",
+        ).length,
         errors: decisions.filter((item) => item.decision === "error").length,
       });
     } else if (result.status >= 500) {
-      setLastAgentRun({ at: new Date().toISOString(), result: "failed", paid: 0, blocked: 0, errors: 0 });
+      await setLastAgentRun({
+        at: new Date().toISOString(),
+        result: "failed",
+        paid: 0,
+        blocked: 0,
+        errors: 0,
+      });
     }
     return NextResponse.json(result.body, { status: result.status });
   } catch (error) {
     console.error("[stipend-agent] Run request failed", error);
-    setLastAgentRun({ at: new Date().toISOString(), result: "failed", paid: 0, blocked: 0, errors: 0 });
-    return NextResponse.json({ error: "Agent run failed. Check the server logs." }, { status: 500 });
+    await setLastAgentRun({
+      at: new Date().toISOString(),
+      result: "failed",
+      paid: 0,
+      blocked: 0,
+      errors: 0,
+    });
+    return NextResponse.json(
+      { error: "Agent run failed. Check the server logs." },
+      { status: 500 },
+    );
   }
 }
 
@@ -41,10 +70,18 @@ export async function GET(request: Request) {
 
   if (action === "health") {
     try {
-      return NextResponse.json(await getAgentHealth(), { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json(await getAgentHealth(), {
+        headers: { "Cache-Control": "no-store" },
+      });
     } catch (error) {
       console.error("[stipend-agent] Health check failed", error);
-      return NextResponse.json({ message: "Could not read health data from Aevum." }, { status: 500 });
+      return NextResponse.json(
+        {
+          message:
+            "Could not read scheduler health. Check the chain RPC and shared Redis configuration.",
+        },
+        { status: 500 },
+      );
     }
   }
 
@@ -54,17 +91,26 @@ export async function GET(request: Request) {
       return NextResponse.json({ invoices });
     } catch (error) {
       console.error("[stipend-agent] Invoice lookup failed", error);
-      return NextResponse.json({ error: "Could not load open invoices." }, { status: 500 });
+      return NextResponse.json(
+        { error: "Could not load open invoices." },
+        { status: 500 },
+      );
     }
   }
 
   if (action === "blocked-invoices") {
     try {
       const invoices = await getAgentBlockedInvoices();
-      return NextResponse.json({ invoices }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json(
+        { invoices },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     } catch (error) {
       console.error("[stipend-agent] Blocked invoice lookup failed", error);
-      return NextResponse.json({ error: "Could not load blocked invoices." }, { status: 500 });
+      return NextResponse.json(
+        { error: "Could not load blocked invoices." },
+        { status: 500 },
+      );
     }
   }
 
@@ -81,7 +127,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unknown API action." }, { status: 404 });
   }
 
-  let signedRequest: { timestamp: number; signature: `0x${string}` } | undefined;
+  let signedRequest:
+    | { timestamp: number; signature: `0x${string}` }
+    | undefined;
   if (!request.headers.get("authorization")) {
     try {
       signedRequest = await request.json();
