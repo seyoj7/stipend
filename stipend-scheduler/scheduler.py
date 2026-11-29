@@ -80,7 +80,8 @@ def run_once(url, token):
                 decisions = data.get("decisions") if isinstance(data, dict) else None
                 if not isinstance(decisions, list) or any(
                     not isinstance(item, dict)
-                    or item.get("decision") not in ("paid", "blocked", "rejected", "error")
+                    or item.get("decision")
+                    not in ("paid", "blocked", "rejected", "error")
                     for item in decisions
                 ):
                     log("HTTP 200: invalid decision array.", error=True)
