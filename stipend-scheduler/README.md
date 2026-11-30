@@ -17,7 +17,7 @@ A small Python program that calls the Stipend agent endpoint on a timer. It runs
    ```dotenv
    STIPEND_RUN_URL=https://your-app.vercel.app/api?action=run
    STIPEND_RUN_TOKEN=paste-the-same-token-set-as-AGENT_RUN_TOKEN-in-vercel
-   RUN_INTERVAL_MINUTES=60
+   RUN_INTERVAL_HOURS=1
    ```
 
    `STIPEND_RUN_URL` must be the full run endpoint URL. Keep the token in `STIPEND_RUN_TOKEN`; never add it to the URL. The app and scheduler must use the same token.
@@ -30,7 +30,7 @@ Start the scheduler from this folder:
 python scheduler.py
 ```
 
-It makes one run immediately, then waits the configured interval before the next one. The default interval is 60 minutes. Press Ctrl+C to stop it cleanly. Timeouts, connection failures, and server errors are retried up to three times with waits of 10, 30, and 60 seconds. If all retries fail, the scheduler logs the failure and waits for the next interval.
+It makes one run immediately, then waits the configured interval before the next one. The default interval is one hour. Set `RUN_INTERVAL_HOURS` to a positive whole number (for example, `6` for every six hours). This replaces `RUN_INTERVAL_MINUTES`; update existing environment settings and restart the scheduler to apply the change. Press Ctrl+C to stop it cleanly. Timeouts, connection failures, and server errors are retried up to three times with waits of 10, 30, and 60 seconds. If all retries fail, the scheduler logs the failure and waits for the next interval.
 
 ## Run once with a system scheduler
 

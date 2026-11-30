@@ -23,7 +23,7 @@ def load_config():
 
     url = os.getenv("STIPEND_RUN_URL", "").strip()
     token = os.getenv("STIPEND_RUN_TOKEN", "").strip()
-    interval_text = os.getenv("RUN_INTERVAL_MINUTES", "60").strip() or "60"
+    interval_text = os.getenv("RUN_INTERVAL_HOURS", "1").strip() or "1"
 
     parsed_url = urlparse(url)
     query = parse_qs(parsed_url.query)
@@ -40,10 +40,10 @@ def load_config():
         interval = int(interval_text)
     except ValueError:
         raise ValueError(
-            "RUN_INTERVAL_MINUTES must be a positive whole number."
+            "RUN_INTERVAL_HOURS must be a positive whole number."
         ) from None
     if interval < 1:
-        raise ValueError("RUN_INTERVAL_MINUTES must be a positive whole number.")
+        raise ValueError("RUN_INTERVAL_HOURS must be a positive whole number.")
     return url, token, interval
 
 
@@ -134,7 +134,7 @@ def main():
     if args.once:
         return 0 if run_once(url, token) in ("success", "skipped") else 1
 
-    log(f"Scheduler started; checking every {interval} minutes.")
+    log(f"Scheduler started; checking every {interval} hour(s).")
     try:
         while True:
             if run_once(url, token) == "unauthorized":
@@ -143,7 +143,7 @@ def main():
                     error=True,
                 )
                 return 1
-            time.sleep(interval * 60)
+            time.sleep(interval * 60 * 60)
     except KeyboardInterrupt:
         log("Scheduler stopped.")
         return 0
