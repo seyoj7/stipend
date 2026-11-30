@@ -10,6 +10,13 @@ export type InvoiceRecommendation = {
   explanation: string;
 };
 
+export class AgentReviewError extends Error {
+  constructor(message: string) {
+    super(`${message} No payments were submitted in this run.`);
+    this.name = "AgentReviewError";
+  }
+}
+
 export function isLlmConfigured() {
   return Boolean(process.env.NVIDIA_API_KEY?.trim());
 }
@@ -101,12 +108,11 @@ export async function reviewInvoices(
 ) {
   const apiKey = process.env.NVIDIA_API_KEY?.trim();
   if (!apiKey)
-    throw new Error("Agent API key is not configured. No payments submitted.");
+    throw new AgentReviewError("Agent API key is not configured.");
   const timeout = Math.min(15_000, deadline - Date.now());
   if (timeout <= 0)
-    throw new Error(
-      "Model review time budget exhausted. No payments submitted.",
-    );
+    throw new AgentReviewError("Agent review time budget was exhausted.");
+  let stage: "request" | "response" | "validation" = "request";
   try {
     const response = await fetch(ENDPOINT, {
       method: "POST",
@@ -130,19 +136,33 @@ export async function reviewInvoices(
       cache: "no-store",
       redirect: "error",
     });
-    if (response.status !== 200) throw new Error("Model API did not complete.");
+    if (response.status !== 200) {
+      const hint = response.status === 401 || response.status === 403
+        ? "Check the hosted app's agent API key and model access."
+        : response.status === 429
+          ? "The agent API rate limit was reached."
+          : "The agent API could not complete the review.";
+      throw new AgentReviewError(`Agent API returned HTTP ${response.status}. ${hint}`);
+    }
+    stage = "response";
     const data = await response.json();
     const choice = data?.choices?.[0];
     if (
       choice?.finish_reason !== "stop" ||
       typeof choice?.message?.content !== "string"
     )
-      throw new Error("Model response is incomplete.");
+      throw new AgentReviewError("Agent API returned an incomplete response.");
+    stage = "validation";
     return parseRecommendations(choice.message.content, context);
-  } catch {
+  } catch (error) {
     // Never expose provider response bodies, headers or credentials to the UI/log.
-    throw new Error(
-      "Agent review failed or returned an invalid decision. No payments submitted.",
-    );
+    if (error instanceof AgentReviewError) throw error;
+    if (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name))
+      throw new AgentReviewError("Agent review timed out.");
+    if (stage === "validation")
+      throw new AgentReviewError("Agent response failed decision or spending-policy validation.");
+    if (stage === "response")
+      throw new AgentReviewError("Agent API returned invalid response data.");
+    throw new AgentReviewError("Could not connect to the agent API.");
   }
 }

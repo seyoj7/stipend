@@ -9,6 +9,7 @@ import { getAgentWalletClient, publicClient, stipendAbi } from "./chain";
 import { getRunInvoiceBatch } from "./invoices";
 import { getPaymentContext } from "./payment-context";
 import {
+  AgentReviewError,
   isLlmConfigured,
   reviewInvoices,
   type InvoiceRecommendation,
@@ -137,20 +138,27 @@ export async function runAgent(
     const decisions: Decision[] = [];
     let recommendations: InvoiceRecommendation[] = [];
     if (invoices.length) {
+      let reviewStage: "context" | "model" = "context";
       try {
         const context = await getPaymentContext(account.address, invoices);
+        reviewStage = "model";
         recommendations = await reviewInvoices(context, deadline - 20_000);
-      } catch {
+      } catch (error) {
         // Review the complete batch before the first submission. Any failure
         // prevents every payment in this run; there is no rules-only fallback.
+        const explanation = reviewStage === "context"
+          ? "Could not read chain data for agent review. No payments were submitted in this run."
+          : error instanceof AgentReviewError
+            ? error.message
+            : "Agent review failed unexpectedly. No payments were submitted in this run.";
+        console.error("[stipend-agent] Batch review failed", { stage: reviewStage, explanation });
         const failures: Decision[] = invoices.map((invoice) => ({
           invoiceId: invoice.id.toString(),
           merchant: invoice.merchant,
           amount: invoice.amount.toString(),
           decision: "error",
           reason: "llm_review_failed",
-          explanation:
-            "Agent review was unavailable or invalid. No payments were submitted in this run.",
+          explanation,
         }));
         failures.forEach(logDecision);
         return {
