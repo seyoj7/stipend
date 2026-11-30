@@ -33,7 +33,11 @@ The agent considers invoice amounts and merchant approval alongside the vault ba
 
 A flag is a recommendation for review, not a permanent payment hold. Later runs can reconsider skipped and flagged invoices. The payer or the invoice's merchant can close an unwanted invoice to prevent payment.
 
-The agent reviews the complete batch before any payment is submitted. If that review fails or returns an invalid plan, **no payments are submitted in that run**.
+The agent reviews the complete batch before any payment is submitted. If that review fails or returns a malformed or incomplete response, **no payments are submitted in that run**.
+
+The agent should skip invoices that exceed the per-payment cap or other payment rules. If it mistakenly recommends paying one, the backend preserves that recommendation and submits it to the contract. The contract records a rejected attempt as **blocked**, and the backend continues with the remaining invoices. An invoice exactly at the cap is eligible. Skipped, flagged, and contract-rejected invoices do not consume the spending allowance.
+
+The backend also supplies eligibility checks with each invoice. If the agent skips an eligible invoice that still fits alongside its planned payments, it must correct the recommendation or flag a concern for review. An unsupported skip triggers the bounded review retry; the backend never automatically changes a skip or flag into a payment.
 
 ## Spending rules enforced on-chain
 
@@ -66,7 +70,7 @@ The payer can trigger a run with a wallet signature. Scheduled runs use the same
 
 ![Stipend architecture: wallets connect through the app to agent review and the smart contract vault, with separate review and payment outcomes.](public/architecture.svg)
 
-The app connects payer and merchant wallets to the contract. Manual and scheduled runs enter the same authenticated agent backend, which reads on-chain context, reviews a bounded batch, and validates the entire plan before submitting any payments. A failed review or invalid plan stops all payment submissions for that batch; skipped and flagged invoices remain unpaid.
+The app connects payer and merchant wallets to the contract. Manual and scheduled runs enter the same authenticated agent backend, which reads on-chain context, reviews a bounded batch, and validates the response structure and invoice identities before submitting any payments. A failed review or malformed response stops all payment submissions for that batch. The contract checks each submitted payment independently; a confirmed policy rejection blocks that invoice while processing continues. Skipped and flagged invoices remain unpaid.
 
 The contract holds the funds and independently enforces every spending rule at settlement. Redis coordinates runs, protects signed requests from replay, tracks scan progress, and stores the latest decisions for the app. The agent uses public invoice and chain data; its signing key and service credentials stay on the server. Recent payment history is a limited sample, while current allowance and spending totals come directly from contract accounting.
 

@@ -246,6 +246,8 @@ export async function runAgent(
         };
         logDecision(result);
         decisions.push(result);
+        // A confirmed PaymentRejected outcome blocks only this invoice.
+        // Continue submitting the remaining pay recommendations.
       } catch (error) {
         const result: Decision = {
           invoiceId: invoice.id.toString(),

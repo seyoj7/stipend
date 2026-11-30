@@ -106,6 +106,27 @@ describe("Stipend", () => {
     await assertRejected(await invoice(5), 5);
   });
 
+  it("blocks an over-cap mistake and still pays the following eligible invoices", async () => {
+    await fundVault(100);
+    await configure({ budget: 100, cap: 10, daily: 100 });
+    const overCap = await invoice(25);
+    const eligibleA = await invoice(10);
+    const eligibleB = await invoice(10);
+
+    await assertRejected(overCap, 4);
+    await pay(eligibleA);
+    await pay(eligibleB);
+
+    assert.equal((await stipend.read.invoices([overCap]))[5], true);
+    assert.equal((await stipend.read.invoices([eligibleA]))[3], true);
+    assert.equal((await stipend.read.invoices([eligibleB]))[3], true);
+    assert.equal(await token.read.balanceOf([merchant.account.address]), units(20));
+    assert.equal(await stipend.read.vaultBalance(), units(80));
+    assert.equal((await stipend.read.policies([agent.account.address]))[4], units(20));
+    const block = await publicClient.getBlock();
+    assert.equal(await stipend.read.dailySpent([agent.account.address, block.timestamp / 86400n]), units(20));
+  });
+
   it("rejects a payment that would exceed the daily limit", async () => {
     await fundVault();
     await configure({ budget: 100, cap: 100, daily: 10 });
