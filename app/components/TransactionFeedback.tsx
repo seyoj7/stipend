@@ -14,7 +14,15 @@ export function TransactionFeedback({ state }: { state: TransactionState }) {
             ? "✓"
             : "!"}
       </span>
-      <span>{state.message}</span>
+      <div>
+        <span>{state.message}</span>
+        {state.details && (
+          <details>
+            <summary>Wallet error details</summary>
+            <p style={{ overflowWrap: "anywhere" }}>{state.details}</p>
+          </details>
+        )}
+      </div>
       {state.hash && (
         <a
           href={`https://explorer-test.qday.info/tx/${state.hash}`}

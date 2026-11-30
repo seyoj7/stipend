@@ -66,6 +66,7 @@ export default function InvoicesPage() {
             abi: stipendAbi,
             functionName: "createInvoice",
             args: [agent, value],
+            chainId: aevum.id,
           }),
         "Invoice created on Aevum.",
       );
@@ -85,6 +86,7 @@ export default function InvoicesPage() {
             abi: stipendAbi,
             functionName: "closeInvoice",
             args: [BigInt(invoiceId)],
+            chainId: aevum.id,
           }),
         "Invoice closed and removed from open invoices.",
       );
