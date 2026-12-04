@@ -98,6 +98,18 @@ The contract holds the funds and independently enforces every spending rule at s
 
 ## Current scope
 
-The app currently serves one payer-owned vault and one configured agent. Approved merchant wallets can create invoices; other connected wallets can view the app without gaining control of the vault.
+The hackathon MVP demonstrates the complete payment flow with **one payer-owned vault and one configured agent wallet**: funding, policy configuration, invoice review, and on-chain settlement. Approved merchant wallets can create invoices; other connected wallets can view the app without gaining control of the vault.
 
 Invoices contain a merchant, agent, and amount. The agent evaluates those details and available spending history; it does not receive invoice descriptions or proof of goods delivered. Payments and invoice closures are recorded on-chain, while agent recommendations and explanations are stored off-chain.
+
+## Next step: multiple payer wallets, each with its own agents
+
+Extend the MVP so multiple payers can connect their wallets and independently manage their own vaults and agents. Each payer will control its agents' budgets, payment caps, daily limits, expiry, and merchant allowlists.
+
+The contract already stores policies and merchant permissions by agent address, supporting multiple agents within a vault. Each deployed vault has one immutable payer; the app and backend currently target one vault and one server-configured agent. The planned extension is to:
+
+- **Provision a vault per payer:** introduce a factory and registry that map payer wallets to their deployed vaults, keeping funds and administrative control separate.
+- **Route requests to the correct agents:** replace the single-agent configuration with a payer/vault-to-agent registry and resolve the authorized signing account for each run.
+- **Scope execution and history:** key scheduling, run coordination, and stored decisions by vault and agent, with payer signatures verified against the selected vault's on-chain owner.
+
+This roadmap builds on the MVP's core guarantee: every payment must pass the selected vault's on-chain spending rules before funds move. Multi-wallet onboarding and agent management are planned work, not features of the current demo.
