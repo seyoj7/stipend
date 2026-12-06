@@ -1,0 +1,7 @@
+.git
+.agents
+.next
+.vercel
+node_modules/
+.env
+docs.txt
