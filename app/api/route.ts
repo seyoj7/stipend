@@ -7,6 +7,7 @@ import {
 } from "@/backend/invoices";
 import { setLastAgentRun } from "@/backend/run-status";
 import { getAgentHealth, getAgentStatus } from "@/backend/status";
+import { getAgentReceipts } from "@/backend/receipts";
 import type { AgentDecision } from "@/app/lib/agent-types";
 
 export const runtime = "nodejs";
@@ -71,6 +72,23 @@ export async function GET(request: Request) {
     return NextResponse.json(getAgentStatus());
   }
 
+  if (action === "receipts") {
+    try {
+      return NextResponse.json(await getAgentReceipts(), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    } catch (error) {
+      console.error("[stipend-agent] Receipt lookup failed", error);
+      return NextResponse.json(
+        {
+          error:
+            "Could not load receipt history. The explorer may be temporarily unavailable. Please retry.",
+        },
+        { status: 502 },
+      );
+    }
+  }
+
   if (action === "health") {
     try {
       return NextResponse.json(await getAgentHealth(), {
@@ -93,16 +111,21 @@ export async function GET(request: Request) {
     try {
       options = parseInvoicePageOptions(new URL(request.url).searchParams);
     } catch (error) {
-      return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid pagination." }, { status: 400 });
+      return NextResponse.json(
+        {
+          error: error instanceof Error ? error.message : "Invalid pagination.",
+        },
+        { status: 400 },
+      );
     }
     try {
-      const page = action === "invoices"
-        ? await getAgentOpenInvoices(options)
-        : await getAgentBlockedInvoices(options);
-      return NextResponse.json(
-        page,
-        { headers: { "Cache-Control": "no-store" } },
-      );
+      const page =
+        action === "invoices"
+          ? await getAgentOpenInvoices(options)
+          : await getAgentBlockedInvoices(options);
+      return NextResponse.json(page, {
+        headers: { "Cache-Control": "no-store" },
+      });
     } catch (error) {
       console.error("[stipend-agent] Invoice lookup failed", error);
       return NextResponse.json(
