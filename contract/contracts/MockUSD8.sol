@@ -30,11 +30,20 @@ contract MockUSD8 is ERC20 {
         callbackInvoice = invoiceId;
     }
 
-    function _update(address from, address to, uint256 amount) internal override {
+    function _update(
+        address from,
+        address to,
+        uint256 amount
+    ) internal override {
         if (from != address(0) && to != address(0)) {
             require(!failTransfers, "MockUSD8: transfer failed");
             if (from == callbackTarget) {
-                (callbackSucceeded,) = callbackTarget.call(abi.encodeWithSignature("payInvoice(uint256)", callbackInvoice));
+                (callbackSucceeded, ) = callbackTarget.call(
+                    abi.encodeWithSignature(
+                        "payInvoice(uint256)",
+                        callbackInvoice
+                    )
+                );
             }
         }
         super._update(from, to, amount);
